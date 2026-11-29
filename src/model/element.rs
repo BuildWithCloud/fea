@@ -21,6 +21,10 @@ impl<const D: usize> ElementView<'_, D>{
     pub fn length(&self) ->f64{
         (self.node_2.position - self.node_1.position).norm()
     }
+
+    pub fn axial_stiffness(&self) -> f64{
+        self.element.youngs_modulus * self.element.area / self.length()
+    }
 }
 
 
@@ -45,9 +49,6 @@ impl ElementView<'_, 2>{
         ])
     }
 
-    pub fn axial_stiffness(&self) -> f64{
-        self.element.youngs_modulus * self.element.area / self.length()
-    }
 
     pub fn transformation_matrix(& self) -> Matrix4<f64>{
         let theta = self.theta();
