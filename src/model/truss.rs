@@ -69,7 +69,7 @@ impl Truss<2>{
         CscMatrix::from(&coo)
     }
 
-    pub fn calculate_global_load_vector(&self) -> DVector<f64>{
+    fn calculate_global_load_vector(&self) -> DVector<f64>{
         let number_of_dof = self.nodes.len() * 2;
         let mut global_loads_vector = DVector::zeros(number_of_dof);
 
@@ -188,7 +188,7 @@ impl Truss<2>{
     }
 
     /// Pairs each element with the nodes it connects.
-    pub fn element_views(&self) -> impl Iterator<Item = ElementView<'_, 2>>{
+    fn element_views(&self) -> impl Iterator<Item = ElementView<'_, 2>>{
         self.elements.iter().map(|element| ElementView{
             element,
             node_1: self.node(element.node_1_id),

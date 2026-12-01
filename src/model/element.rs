@@ -19,15 +19,15 @@ pub struct ElementView<'a, const D: usize>{
 }
 
 impl<const D: usize> ElementView<'_, D>{
-    pub fn length(&self) ->f64{
+    fn length(&self) ->f64{
         (self.node_2.position - self.node_1.position).norm()
     }
 
-    pub fn axial_stiffness(&self) -> f64{
+    fn axial_stiffness(&self) -> f64{
         self.element.youngs_modulus * self.element.area / self.length()
     }
 
-    pub fn direction_vector(&self) -> SVector<f64, D>{
+    fn direction_vector(&self) -> SVector<f64, D>{
         let differences: SVector<f64, D> = self.node_2.position - self.node_1.position; 
         differences.normalize()
     }
