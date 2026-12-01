@@ -59,6 +59,21 @@ impl<const D:usize> Truss<D>{
         }
         remove_dof
     }
+
+    fn calculate_cut_global_load_vector(&self, global_load_vector: DVector<f64>) -> DVector<f64>{
+        let remove_dof = self.calculate_dofs_to_cut();
+        let retained_dofs: Vec<usize> = remove_dof.iter()
+            .enumerate()
+            .filter_map(|(index, removed)| (!removed).then_some(index))
+            .collect();
+
+        DVector::from_iterator(
+            retained_dofs.len(),
+            retained_dofs.iter().map(|&index| global_load_vector[index]),
+        )
+    }
+
+
 }
 
 impl Truss<2>{
@@ -94,19 +109,6 @@ impl Truss<2>{
             }
         }
         CscMatrix::from(&coo)
-    }
-
-    fn calculate_cut_global_load_vector(&self, global_load_vector: DVector<f64>) -> DVector<f64>{
-        let remove_dof = self.calculate_dofs_to_cut();
-        let retained_dofs: Vec<usize> = remove_dof.iter()
-            .enumerate()
-            .filter_map(|(index, removed)| (!removed).then_some(index))
-            .collect();
-
-        DVector::from_iterator(
-            retained_dofs.len(),
-            retained_dofs.iter().map(|&index| global_load_vector[index]),
-        )
     }
 
     fn calculate_displacements(&self, global_load_vector: DVector<f64>) -> DVector<f64>{
