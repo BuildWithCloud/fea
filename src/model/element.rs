@@ -1,6 +1,7 @@
-use nalgebra::{Matrix4, Vector4};
+use nalgebra::{SMatrix, SVector, DMatrix};
+use std::ops::Neg;
 
-use crate::model::node::Node;
+use crate::{model::node::Node, results::element_result::{ElementResult}};
 
 pub struct Element{
     pub node_1_id: usize,
@@ -25,73 +26,36 @@ impl<const D: usize> ElementView<'_, D>{
     pub fn axial_stiffness(&self) -> f64{
         self.element.youngs_modulus * self.element.area / self.length()
     }
-}
 
-
-impl ElementView<'_, 2>{
-    pub fn theta(& self) -> f64{
-        let delta_y = self.node_2.position.y - self.node_1.position.y;
-        let delta_x = self.node_2.position.x - self.node_1.position.x;
-        delta_y.atan2(delta_x)
+    pub fn direction_vector(&self) -> SVector<f64, D>{
+        let differences: SVector<f64, D> = self.node_2.position - self.node_1.position; 
+        differences.normalize()
+    }
+    
+    pub fn stiffness_matrix(&self) -> DMatrix<f64>{
+        let direction_vector = self.direction_vector();
+        let B: SMatrix<f64, D, D>  = direction_vector * direction_vector.transpose();
+        let mut stiffness_matrix = DMatrix::zeros(2 * D, 2 * D);
+        stiffness_matrix.view_mut((0, 0), (D, D)).copy_from(&B);
+        stiffness_matrix.view_mut((D, D),(D, D)).copy_from(&B);
+        stiffness_matrix.view_mut((0, D), (D, D)).copy_from(&B.neg());
+        stiffness_matrix.view_mut((D, 0), (D,D)).copy_from(&B.neg());
+        stiffness_matrix = stiffness_matrix * self.axial_stiffness();
+        return stiffness_matrix;
     }
 
-    pub fn stiffness_matrix(& self) -> Matrix4<f64>{
-        let l = self.length();
-        let theta = self.theta();
-        let c = theta.cos();
-        let s = theta.sin();
-        let k = self.element.youngs_modulus * self.element.area / l;
-        Matrix4::from_row_slice(&[
-            k*c*c, k*c*s, -k*c*c, -k*c*s,
-            k*c*s, k*s*s, -k*c*s, -k*s*s,
-            -k*c*c, -k*c*s, k*c*c, k*c*s,
-            -k*c*s, -k*s*s, k*c*s, k*s*s,
-        ])
-    }
-
-
-    pub fn transformation_matrix(& self) -> Matrix4<f64>{
-        let theta = self.theta();
-        let c = theta.cos();
-        let s = theta.sin();
-        Matrix4::from_row_slice(&[
-            c, -s, 0.0, 0.0,
-            s, c, 0.0, 0.0,
-            0.0, 0.0, c, -s,
-            0.0, 0.0, s, c,
-        ])
-    }
-
-    pub fn local_stiffness_matrix(&self) -> Matrix4<f64>{
-        let k = self.axial_stiffness();
-        Matrix4::from_row_slice(&[
-            k, 0.0, -k, 0.0,
-            0.0, 0.0, 0.0, 0.0,
-            -k, 0.0, k, 0.0,
-            0.0, 0.0, 0.0, 0.0,
-        ])
-    }
-
-    pub fn local_displacements(&self, global_displacements: &Vector4<f64>) -> Vector4<f64>{
-        self.transformation_matrix().transpose() * global_displacements
-    }
-
-    pub fn local_forces(&self, global_displacements: &Vector4<f64>) -> Vector4<f64>{
-        self.local_stiffness_matrix() * self.local_displacements(global_displacements)
-    }
-
-    pub fn axial_force(&self, global_displacements: &Vector4<f64>) -> f64{
-        self.local_forces(global_displacements)[2]
-    }
-
-    pub fn stress(&self, global_displacements: &Vector4<f64>) -> f64{
-        self.axial_force(global_displacements) / self.element.area
-    }
-
-    pub fn strain(&self, global_displacements: &Vector4<f64>) -> f64{
-        let local_displacements = self.local_displacements(global_displacements);
-        let new_length = local_displacements[0] -local_displacements[2];
-        let old_length = self.length();
-        return new_length/old_length;
+    pub fn result(&self, u1: &SVector<f64, D>, u2: &SVector<f64, D>) -> ElementResult<D>{
+        let direction_vector = self.direction_vector();
+        let extension = direction_vector.dot(&(u2 - u1));
+        let strain = extension / self.length();
+        let stress = strain * self.element.youngs_modulus;
+        let axial_force = stress * self.element.area;
+        ElementResult {
+             node_1_id: self.node_1.id,
+             node_2_id: self.node_2.id,
+             axial_force: axial_force,
+             stress: stress,
+             strain:strain 
+        }
     }
 }

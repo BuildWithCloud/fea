@@ -1,4 +1,4 @@
-use nalgebra::{DMatrix, DVector, Vector4, vector};
+use nalgebra::{DMatrix, DVector, Vector4, vector, SVector};
 use nalgebra_sparse::factorization::CscCholesky;
 use nalgebra_sparse::{CooMatrix, CscMatrix};
 
@@ -19,6 +19,21 @@ pub struct Truss<const D: usize>{
     pub loads: Vec<Load<D>>,
     pub boundary_conditions: Vec<BoundaryCondition<D>>,
 }
+impl<const D:usize> Truss<D>{
+    pub fn node(&self, node_id: usize) -> &Node<D>{
+        &self.nodes[self.node_index(node_id)]
+    }
+
+    fn node_index(&self, node_id: usize) -> usize{
+        for i in 0..self.nodes.len(){
+            if self.nodes[i].id == node_id{
+                return i;
+            }
+        }
+        panic!("no node with that ID")
+    }
+}
+
 impl Truss<2>{
     pub fn calculate_global_stiffness_matrix(&self) -> DMatrix<f64>{
         let number_of_dof = self.nodes.len() * 2;
@@ -138,23 +153,18 @@ impl Truss<2>{
 
         let displacements = self.calculate_displacements(global_load_vector);
 
-        let mut element_results: Vec<ElementResult> = vec![];
+        let mut element_results: Vec<ElementResult<2>> = vec![];
 
         for element in self.element_views(){
             let node_1_index = self.node_index(element.element.node_1_id);
             let node_2_index = self.node_index(element.element.node_2_id);
             let dof = [node_1_index * 2, node_1_index * 2 + 1, node_2_index * 2, node_2_index * 2 + 1];
-            let global_displacement:Vector4<f64> = vector![displacements[dof[0]],displacements[dof[0]+1],displacements[dof[2]], displacements[dof[2]+1]];
-            
+            let global_displacement:Vector4<f64> = vector![displacements[dof[0]],displacements[dof[1]],displacements[dof[2]], displacements[dof[3]]];
 
-            let element_result = ElementResult{
-                node_1_id: element.element.node_1_id,
-                node_2_id: element.element.node_2_id,
-                theta: element.theta(),
-                axial_force: element.axial_force(&global_displacement),
-                stress: element.stress(&global_displacement),
-                strain: element.strain(&global_displacement)
-            };
+            let u1 = SVector::<f64, 2>::new(displacements[dof[0]], displacements[dof[1]]);
+            let u2 = SVector::<f64, 2>::new(displacements[dof[2]], displacements[dof[3]]);
+
+            let element_result = element.result(&u1, &u2);
             element_results.push(element_result);
         }
 
@@ -164,12 +174,12 @@ impl Truss<2>{
             let mut force_y = 0.0;
             for element_result in &element_results{
                 if element_result.node_1_id == boundary_condition.node_id{
-                    force_x -= element_result.axial_force * element_result.theta.cos();
-                    force_y -= element_result.axial_force * element_result.theta.sin();
+                    force_x -= element_result.axial_force * element_result.direction_vector(self)[0];
+                    force_y -= element_result.axial_force * element_result.direction_vector(self)[1];
                 }
                 else if element_result.node_2_id == boundary_condition.node_id {
-                    force_x += element_result.axial_force * element_result.theta.cos();
-                    force_y += element_result.axial_force * element_result.theta.sin();
+                    force_x += element_result.axial_force * element_result.direction_vector(self)[0];
+                    force_y += element_result.axial_force * element_result.direction_vector(self)[1];
                 }
             }
             let reaction = Reaction{
@@ -207,16 +217,5 @@ impl Truss<2>{
         })
     }
 
-    pub fn node(&self, node_id: usize) -> &Node<2>{
-        &self.nodes[self.node_index(node_id)]
-    }
 
-    fn node_index(&self, node_id: usize) -> usize{
-        for i in 0..self.nodes.len(){
-            if self.nodes[i].id == node_id{
-                return i;
-            }
-        }
-        panic!("no node with that ID")
-    }
 }
