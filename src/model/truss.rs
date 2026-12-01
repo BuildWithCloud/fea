@@ -1,4 +1,4 @@
-use nalgebra::{DMatrix, DVector, Vector4, vector, SVector};
+use nalgebra::{DVector, vector, SVector};
 use nalgebra_sparse::factorization::CscCholesky;
 use nalgebra_sparse::{CooMatrix, CscMatrix};
 
@@ -35,26 +35,6 @@ impl<const D:usize> Truss<D>{
 }
 
 impl Truss<2>{
-    pub fn calculate_global_stiffness_matrix(&self) -> DMatrix<f64>{
-        let number_of_dof = self.nodes.len() * 2;
-        let mut k_global = DMatrix::zeros(number_of_dof, number_of_dof);
-
-        for element in self.element_views(){
-            let global_elemental_stiffness_matrix = element.stiffness_matrix();
-
-            let node_1_index = self.node_index(element.element.node_1_id);
-            let node_2_index = self.node_index(element.element.node_2_id);
-            let dof = [node_1_index * 2, node_1_index * 2 + 1, node_2_index * 2, node_2_index * 2 + 1];
-
-            for i in 0..4{
-                for j in 0..4{
-                    k_global[(dof[i], dof[j])] += global_elemental_stiffness_matrix[(i, j)];
-                }
-            }
-        }
-        k_global
-    }
-
     fn calculate_cut_global_stiffness_matrix(&self,) -> CscMatrix<f64>{
         let is_removed = self.calculate_dofs_to_cut();
 
@@ -159,7 +139,6 @@ impl Truss<2>{
             let node_1_index = self.node_index(element.element.node_1_id);
             let node_2_index = self.node_index(element.element.node_2_id);
             let dof = [node_1_index * 2, node_1_index * 2 + 1, node_2_index * 2, node_2_index * 2 + 1];
-            let global_displacement:Vector4<f64> = vector![displacements[dof[0]],displacements[dof[1]],displacements[dof[2]], displacements[dof[3]]];
 
             let u1 = SVector::<f64, 2>::new(displacements[dof[0]], displacements[dof[1]]);
             let u2 = SVector::<f64, 2>::new(displacements[dof[2]], displacements[dof[3]]);

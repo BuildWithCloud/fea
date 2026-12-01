@@ -34,12 +34,12 @@ impl<const D: usize> ElementView<'_, D>{
     
     pub fn stiffness_matrix(&self) -> DMatrix<f64>{
         let direction_vector = self.direction_vector();
-        let B: SMatrix<f64, D, D>  = direction_vector * direction_vector.transpose();
+        let b: SMatrix<f64, D, D>  = direction_vector * direction_vector.transpose();
         let mut stiffness_matrix = DMatrix::zeros(2 * D, 2 * D);
-        stiffness_matrix.view_mut((0, 0), (D, D)).copy_from(&B);
-        stiffness_matrix.view_mut((D, D),(D, D)).copy_from(&B);
-        stiffness_matrix.view_mut((0, D), (D, D)).copy_from(&B.neg());
-        stiffness_matrix.view_mut((D, 0), (D,D)).copy_from(&B.neg());
+        stiffness_matrix.view_mut((0, 0), (D, D)).copy_from(&b);
+        stiffness_matrix.view_mut((D, D),(D, D)).copy_from(&b);
+        stiffness_matrix.view_mut((0, D), (D, D)).copy_from(&b.neg());
+        stiffness_matrix.view_mut((D, 0), (D,D)).copy_from(&b.neg());
         stiffness_matrix = stiffness_matrix * self.axial_stiffness();
         return stiffness_matrix;
     }

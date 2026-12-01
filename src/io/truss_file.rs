@@ -64,6 +64,7 @@ pub fn read_truss(path: &Path) -> Result<Truss<2>, Box<dyn Error>> {
 }
 
 /// Writes a truss (not its results) to a JSON file in the format `read_truss` accepts.
+#[allow(dead_code)]
 pub fn write_truss(truss: &Truss<2>, path: &Path) -> Result<(), Box<dyn Error>> {
     fs::write(path, truss_to_json(truss)?)?;
     Ok(())
