@@ -1,4 +1,4 @@
-use nalgebra::{DVector, vector, SVector};
+use nalgebra::{DVector, SVector, dvector, vector};
 use nalgebra_sparse::factorization::CscCholesky;
 use nalgebra_sparse::{CooMatrix, CscMatrix};
 
@@ -32,6 +32,7 @@ impl<const D:usize> Truss<D>{
         }
         panic!("no node with that ID")
     }
+
     fn calculate_global_load_vector(&self) -> DVector<f64>{
         let number_of_dof = self.nodes.len() * D;
         let mut global_loads_vector = DVector::zeros(number_of_dof);
@@ -42,6 +43,21 @@ impl<const D:usize> Truss<D>{
             }
         }
         global_loads_vector
+    }
+    
+    fn calculate_dofs_to_cut(&self) -> Vec<bool>{
+        let number_of_dof = self.nodes.len() * D;
+        let mut remove_dof = vec![false; number_of_dof];
+
+        for boundary_condition in self.boundary_conditions.iter(){
+            let dof = self.node_index(boundary_condition.node_id) * D;
+            for i in 0..boundary_condition.fixed_directions.len(){
+                if boundary_condition.fixed_directions[i]{
+                    remove_dof[dof + i] = true;
+                }
+            }
+        }
+        remove_dof
     }
 }
 
@@ -92,22 +108,7 @@ impl Truss<2>{
             retained_dofs.iter().map(|&index| global_load_vector[index]),
         )
     }
-    fn calculate_dofs_to_cut(&self) -> Vec<bool>{
-        let number_of_dof = self.nodes.len() * 2;
-        let mut remove_dof = vec![false; number_of_dof];
 
-        for boundary_condition in self.boundary_conditions.iter() {
-            if boundary_condition.fixed_directions.x{
-                let dof  = self.node_index(boundary_condition.node_id) * 2;
-                remove_dof[dof] = true;
-            }
-            if boundary_condition.fixed_directions.y{
-                let dof  = self.node_index(boundary_condition.node_id) * 2 + 1;
-                remove_dof[dof] = true;
-            }
-        }
-        return remove_dof
-    }
     fn calculate_displacements(&self, global_load_vector: DVector<f64>) -> DVector<f64>{
         let cut_load_vector = self.calculate_cut_global_load_vector(global_load_vector);
 
