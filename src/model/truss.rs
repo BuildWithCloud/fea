@@ -73,11 +73,7 @@ impl<const D:usize> Truss<D>{
         )
     }
 
-
-}
-
-impl Truss<2>{
-    fn calculate_cut_global_stiffness_matrix(&self,) -> CscMatrix<f64>{
+    fn calculate_cut_global_stiffness_matrix(&self) -> CscMatrix<f64>{
         let is_removed = self.calculate_dofs_to_cut();
 
         let mut map: Vec<Option<usize>> = Vec::new();
@@ -98,10 +94,20 @@ impl Truss<2>{
 
             let node_1_index = self.node_index(element.element.node_1_id);
             let node_2_index = self.node_index(element.element.node_2_id);
-            let dof = [node_1_index * 2, node_1_index * 2 + 1, node_2_index * 2, node_2_index * 2 + 1];
 
-            for i in 0..4{
-                for j in 0..4{
+            let mut dof  = vec![0; D * 2];
+
+            for i in 0..D{
+                dof[i] = node_1_index * D + i;
+            }
+
+            for i in 0..D{
+                dof[D + i] = node_2_index * D + i;
+            }
+
+
+            for i in 0..D*2{
+                for j in 0..D*2{
                     if map[dof[i]] != None && map[dof[j]] != None{
                         coo.push(map[dof[i]].unwrap(), map[dof[j]].unwrap(), global_elemental_stiffness_matrix[(i, j)])
                     }
@@ -111,6 +117,16 @@ impl Truss<2>{
         CscMatrix::from(&coo)
     }
 
+    pub fn element_views(&self) -> impl Iterator<Item = ElementView<'_,D>>{
+        self.elements.iter().map(|element| ElementView{
+            element,
+            node_1: self.node(element.node_1_id),
+            node_2: self.node(element.node_2_id),
+        })
+    }
+}
+
+impl Truss<2>{
     fn calculate_displacements(&self, global_load_vector: DVector<f64>) -> DVector<f64>{
         let cut_load_vector = self.calculate_cut_global_load_vector(global_load_vector);
 
@@ -189,15 +205,5 @@ impl Truss<2>{
         }
 
     }
-
-    /// Pairs each element with the nodes it connects.
-    pub fn element_views(&self) -> impl Iterator<Item = ElementView<'_, 2>>{
-        self.elements.iter().map(|element| ElementView{
-            element,
-            node_1: self.node(element.node_1_id),
-            node_2: self.node(element.node_2_id),
-        })
-    }
-
 
 }
