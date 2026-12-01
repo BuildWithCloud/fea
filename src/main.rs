@@ -9,7 +9,12 @@ use std::path::Path;
 use plotting::plot;
 
 fn main() {
-    let truss = read_truss(Path::new("./truss_json/layered_truss.json")).unwrap_or_else(|error| {
+    let input_path = std::env::args().nth(1).unwrap_or_else(|| {
+        eprintln!("usage: cargo run <path-to-truss.json>");
+        std::process::exit(1);
+    });
+
+    let truss = read_truss(Path::new(&input_path)).unwrap_or_else(|error| {
         eprintln!("failed to read truss: {error}");
         std::process::exit(1);
     });
