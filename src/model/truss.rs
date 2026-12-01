@@ -32,6 +32,17 @@ impl<const D:usize> Truss<D>{
         }
         panic!("no node with that ID")
     }
+    fn calculate_global_load_vector(&self) -> DVector<f64>{
+        let number_of_dof = self.nodes.len() * D;
+        let mut global_loads_vector = DVector::zeros(number_of_dof);
+        for load in self.loads.iter(){
+            let node_dof = self.node_index(load.node_id) * D;
+            for i in 0..load.force.len(){
+                global_loads_vector[node_dof+i] += load.force[i];
+            }
+        }
+        global_loads_vector
+    }
 }
 
 impl Truss<2>{
@@ -69,17 +80,6 @@ impl Truss<2>{
         CscMatrix::from(&coo)
     }
 
-    fn calculate_global_load_vector(&self) -> DVector<f64>{
-        let number_of_dof = self.nodes.len() * 2;
-        let mut global_loads_vector = DVector::zeros(number_of_dof);
-
-        for load in self.loads.iter(){
-            let node_index = self.node_index(load.node_id) * 2;
-            global_loads_vector[node_index] += load.force.x;
-            global_loads_vector[node_index + 1] += load.force.y;
-        }
-        global_loads_vector
-    }
     fn calculate_cut_global_load_vector(&self, global_load_vector: DVector<f64>) -> DVector<f64>{
         let remove_dof = self.calculate_dofs_to_cut();
         let retained_dofs: Vec<usize> = remove_dof.iter()
@@ -188,7 +188,7 @@ impl Truss<2>{
     }
 
     /// Pairs each element with the nodes it connects.
-    fn element_views(&self) -> impl Iterator<Item = ElementView<'_, 2>>{
+    pub fn element_views(&self) -> impl Iterator<Item = ElementView<'_, 2>>{
         self.elements.iter().map(|element| ElementView{
             element,
             node_1: self.node(element.node_1_id),
