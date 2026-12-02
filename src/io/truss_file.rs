@@ -82,27 +82,43 @@ fn truss_to_json(truss: &Truss<2>) -> Result<String, Box<dyn Error>> {
 impl TrussFile {
     fn from_truss(truss: &Truss<2>) -> TrussFile {
         TrussFile {
-            nodes: truss.nodes.iter().map(|n| NodeFile {
-                id: n.id,
-                x: n.position.x,
-                y: n.position.y,
-            }).collect(),
-            elements: truss.elements.iter().map(|e| ElementFile {
-                node_1: e.node_1_id,
-                node_2: e.node_2_id,
-                youngs_modulus: e.youngs_modulus,
-                area: e.area,
-            }).collect(),
-            loads: truss.loads.iter().map(|l| LoadFile {
-                node: l.node_id,
-                x_force: l.force.x,
-                y_force: l.force.y,
-            }).collect(),
-            boundary_conditions: truss.boundary_conditions.iter().map(|b| BoundaryConditionFile {
-                node: b.node_id,
-                x_fixed: b.fixed_directions.x,
-                y_fixed: b.fixed_directions.y,
-            }).collect(),
+            nodes: truss
+                .nodes
+                .iter()
+                .map(|n| NodeFile {
+                    id: n.id,
+                    x: n.position.x,
+                    y: n.position.y,
+                })
+                .collect(),
+            elements: truss
+                .elements
+                .iter()
+                .map(|e| ElementFile {
+                    node_1: e.node_1_id,
+                    node_2: e.node_2_id,
+                    youngs_modulus: e.youngs_modulus,
+                    area: e.area,
+                })
+                .collect(),
+            loads: truss
+                .loads
+                .iter()
+                .map(|l| LoadFile {
+                    node: l.node_id,
+                    x_force: l.force.x,
+                    y_force: l.force.y,
+                })
+                .collect(),
+            boundary_conditions: truss
+                .boundary_conditions
+                .iter()
+                .map(|b| BoundaryConditionFile {
+                    node: b.node_id,
+                    x_fixed: b.fixed_directions.x,
+                    y_fixed: b.fixed_directions.y,
+                })
+                .collect(),
         }
     }
 
@@ -135,41 +151,70 @@ impl TrussFile {
         for bc in &self.boundary_conditions {
             check(bc.node, "boundary condition")?;
             if !constrained.insert(bc.node) {
-                return Err(format!("node {} has more than one boundary condition", bc.node).into());
+                return Err(
+                    format!("node {} has more than one boundary condition", bc.node).into(),
+                );
             }
         }
 
-        let nodes: Vec<Node<2>> = self.nodes.into_iter()
-            .map(|n| Node { id: n.id, position: Position(vector![n.x, n.y]) })
+        let nodes: Vec<Node<2>> = self
+            .nodes
+            .into_iter()
+            .map(|n| Node {
+                id: n.id,
+                position: Position(vector![n.x, n.y]),
+            })
             .collect();
 
         // Zero-length elements would give an infinite stiffness.
         for element in &self.elements {
-            let a = &nodes.iter().find(|n| n.id == element.node_1).unwrap().position;
-            let b = &nodes.iter().find(|n| n.id == element.node_2).unwrap().position;
+            let a = &nodes
+                .iter()
+                .find(|n| n.id == element.node_1)
+                .unwrap()
+                .position;
+            let b = &nodes
+                .iter()
+                .find(|n| n.id == element.node_2)
+                .unwrap()
+                .position;
             if a.x == b.x && a.y == b.y {
                 return Err(format!(
-                    "element between nodes {} and {} has zero length", element.node_1, element.node_2
-                ).into());
+                    "element between nodes {} and {} has zero length",
+                    element.node_1, element.node_2
+                )
+                .into());
             }
         }
 
         Ok(Truss {
             nodes,
-            elements: self.elements.into_iter().map(|e| Element {
-                node_1_id: e.node_1,
-                node_2_id: e.node_2,
-                youngs_modulus: e.youngs_modulus,
-                area: e.area,
-            }).collect(),
-            loads: self.loads.into_iter().map(|l| Load {
-                node_id: l.node,
-                force: Force(vector![l.x_force, l.y_force]),
-            }).collect(),
-            boundary_conditions: self.boundary_conditions.into_iter().map(|b| BoundaryCondition {
-                node_id: b.node,
-                fixed_directions: vector![b.x_fixed, b.y_fixed],
-            }).collect(),
+            elements: self
+                .elements
+                .into_iter()
+                .map(|e| Element {
+                    node_1_id: e.node_1,
+                    node_2_id: e.node_2,
+                    youngs_modulus: e.youngs_modulus,
+                    area: e.area,
+                })
+                .collect(),
+            loads: self
+                .loads
+                .into_iter()
+                .map(|l| Load {
+                    node_id: l.node,
+                    force: Force(vector![l.x_force, l.y_force]),
+                })
+                .collect(),
+            boundary_conditions: self
+                .boundary_conditions
+                .into_iter()
+                .map(|b| BoundaryCondition {
+                    node_id: b.node,
+                    fixed_directions: vector![b.x_fixed, b.y_fixed],
+                })
+                .collect(),
         })
     }
 }
@@ -188,6 +233,9 @@ mod tests {
         assert_eq!(copy.nodes.len(), original.nodes.len());
         assert_eq!(copy.elements.len(), original.elements.len());
         assert_eq!(copy.loads.len(), original.loads.len());
-        assert_eq!(copy.boundary_conditions.len(), original.boundary_conditions.len());
+        assert_eq!(
+            copy.boundary_conditions.len(),
+            original.boundary_conditions.len()
+        );
     }
 }

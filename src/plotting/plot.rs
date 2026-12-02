@@ -3,11 +3,26 @@ use plotters::prelude::*;
 use crate::{Truss, results::truss_result::TrussResult};
 
 pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std::error::Error>> {
-
-    let min_x = truss.nodes.iter().map(|n| n.position.x).fold(f64::INFINITY, f64::min);
-    let min_y = truss.nodes.iter().map(|n| n.position.y).fold(f64::INFINITY, f64::min);
-    let max_x = truss.nodes.iter().map(|n| n.position.x).fold(f64::NEG_INFINITY, f64::max);
-    let max_y = truss.nodes.iter().map(|n| n.position.y).fold(f64::NEG_INFINITY, f64::max);
+    let min_x = truss
+        .nodes
+        .iter()
+        .map(|n| n.position.x)
+        .fold(f64::INFINITY, f64::min);
+    let min_y = truss
+        .nodes
+        .iter()
+        .map(|n| n.position.y)
+        .fold(f64::INFINITY, f64::min);
+    let max_x = truss
+        .nodes
+        .iter()
+        .map(|n| n.position.x)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let max_y = truss
+        .nodes
+        .iter()
+        .map(|n| n.position.y)
+        .fold(f64::NEG_INFINITY, f64::max);
 
     let pixel_height: u32 = 720;
     let pixel_width: u32 = 1280;
@@ -37,7 +52,6 @@ pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std:
         // We can also change the format of the label text
         .y_label_formatter(&|x| format!("{:.3}", x))
         .draw()?;
-
 
     // One LineSeries per element, so each line can get its own style later.
     for element in &truss.elements {
@@ -75,7 +89,12 @@ pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std:
     let points: Vec<(f64, f64)> = truss
         .nodes
         .iter()
-        .filter(|n| !truss.boundary_conditions.iter().any(|bc| bc.node_id == n.id))
+        .filter(|n| {
+            !truss
+                .boundary_conditions
+                .iter()
+                .any(|bc| bc.node_id == n.id)
+        })
         .map(|n| (n.position.x, n.position.y))
         .collect();
 
@@ -90,13 +109,16 @@ pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std:
         },
     ))?;
 
-    
     root.present()?;
     Ok(())
 }
 
-pub fn deformed_truss(truss: &Truss<2>, truss_result: &TrussResult<2>, deformation_scale: f64, path: &str) -> Result<(), Box<dyn std::error::Error>>{
-
+pub fn deformed_truss(
+    truss: &Truss<2>,
+    truss_result: &TrussResult<2>,
+    deformation_scale: f64,
+    path: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     // Deformed position of a node: original position plus scaled displacement.
     let deformed_position = |node: &crate::model::node::Node<2>| -> (f64, f64) {
         truss_result
@@ -112,27 +134,39 @@ pub fn deformed_truss(truss: &Truss<2>, truss_result: &TrussResult<2>, deformati
             .unwrap_or((node.position.x, node.position.y))
     };
 
-    let deformed_nodes: Vec<(f64, f64)> = truss.nodes.iter().map(|n| deformed_position(n)).collect();
+    let deformed_nodes: Vec<(f64, f64)> =
+        truss.nodes.iter().map(|n| deformed_position(n)).collect();
 
-    let min_x = deformed_nodes.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
-    let min_y = deformed_nodes.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
-    let max_x = deformed_nodes.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
-    let max_y = deformed_nodes.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
+    let min_x = deformed_nodes
+        .iter()
+        .map(|p| p.0)
+        .fold(f64::INFINITY, f64::min);
+    let min_y = deformed_nodes
+        .iter()
+        .map(|p| p.1)
+        .fold(f64::INFINITY, f64::min);
+    let max_x = deformed_nodes
+        .iter()
+        .map(|p| p.0)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let max_y = deformed_nodes
+        .iter()
+        .map(|p| p.1)
+        .fold(f64::NEG_INFINITY, f64::max);
 
     let pixel_heigh: u32 = 720;
     let pixel_width: u32 = 1280;
 
     let mut max_stress = f64::NEG_INFINITY;
     let mut min_stress = f64::INFINITY;
-    for element in &truss_result.element_results{
-        if element.stress > max_stress{
+    for element in &truss_result.element_results {
+        if element.stress > max_stress {
             max_stress = element.stress;
         }
-        if element.stress < min_stress{
+        if element.stress < min_stress {
             min_stress = element.stress;
         }
     }
-
 
     let root = BitMapBackend::new(path, (pixel_width, pixel_heigh)).into_drawing_area();
     root.fill(&WHITE).unwrap();
@@ -144,7 +178,7 @@ pub fn deformed_truss(truss: &Truss<2>, truss_result: &TrussResult<2>, deformati
     // After this point, we should be able to construct a chart context
     let mut chart = ChartBuilder::on(&root)
         // Set the caption of the chart
-        .caption("Deformed",("sans-serif", 40).into_font())
+        .caption("Deformed", ("sans-serif", 40).into_font())
         // Set the size of the label region
         .x_label_area_size(20)
         .y_label_area_size(40)
@@ -160,7 +194,6 @@ pub fn deformed_truss(truss: &Truss<2>, truss_result: &TrussResult<2>, deformati
         // We can also change the format of the label text
         .y_label_formatter(&|x| format!("{:.3}", x))
         .draw()?;
-
 
     // One LineSeries per element, so each line can get its own style later.
     for element in &truss_result.element_results {
@@ -185,7 +218,7 @@ pub fn deformed_truss(truss: &Truss<2>, truss_result: &TrussResult<2>, deformati
         &BLACK,
         &|c, s, st| {
             return EmptyElement::at(c)    // We want to construct a composed element on-the-fly
-            + Circle::new((0,0),s,st.filled()) // At this point, the new pixel coordinate is established
+            + Circle::new((0,0),s,st.filled()); // At this point, the new pixel coordinate is established
         },
     ))?;
 
@@ -193,7 +226,12 @@ pub fn deformed_truss(truss: &Truss<2>, truss_result: &TrussResult<2>, deformati
     let points: Vec<(f64, f64)> = truss_result
         .displacements
         .iter()
-        .filter(|n| !truss.boundary_conditions.iter().any(|bc| bc.node_id == n.node_id))
+        .filter(|n| {
+            !truss
+                .boundary_conditions
+                .iter()
+                .any(|bc| bc.node_id == n.node_id)
+        })
         .map(|n| deformed_position(truss.node(n.node_id)))
         .collect();
 
@@ -203,7 +241,7 @@ pub fn deformed_truss(truss: &Truss<2>, truss_result: &TrussResult<2>, deformati
         &BLUE,
         &|c, s, st| {
             return EmptyElement::at(c)    // We want to construct a composed element on-the-fly
-            + Circle::new((0,0),s,st.filled()) // At this point, the new pixel coordinate is established
+            + Circle::new((0,0),s,st.filled()); // At this point, the new pixel coordinate is established
         },
     ))?;
 
@@ -271,7 +309,11 @@ fn equal_scale_ranges(
 fn stress_colour(value: f64, min: f64, max: f64) -> HSLColor {
     let range = max - min;
     // Guard against divide-by-zero when all stresses are equal.
-    let t = if range.abs() < f64::EPSILON { 0.0 } else { ((value - min) / range).clamp(0.0, 1.0) };
+    let t = if range.abs() < f64::EPSILON {
+        0.0
+    } else {
+        ((value - min) / range).clamp(0.0, 1.0)
+    };
     // Hue 1/3 = green, 0 = red.
     HSLColor(1.0 / 3.0 * (1.0 - t), 1.0, 0.45)
 }

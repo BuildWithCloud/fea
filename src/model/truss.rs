@@ -5,54 +5,54 @@ use nalgebra_sparse::{CooMatrix, CscMatrix};
 use crate::model::boundary_condition::BoundaryCondition;
 use crate::model::element::{Element, ElementView};
 use crate::model::force::Force;
+use crate::model::load::Load;
+use crate::model::node::Node;
 use crate::results::displacement::Displacement;
 use crate::results::element_result::ElementResult;
-use crate::model::load::Load;
-use crate::results::nodal_displacement::{NodalDisplacement};
-use crate::model::node::{Node};
-use crate::results::reaction::{Reaction};
+use crate::results::nodal_displacement::NodalDisplacement;
+use crate::results::reaction::Reaction;
 use crate::results::truss_result::TrussResult;
 
-pub struct Truss<const D: usize>{
+pub struct Truss<const D: usize> {
     pub nodes: Vec<Node<D>>,
     pub elements: Vec<Element>,
     pub loads: Vec<Load<D>>,
     pub boundary_conditions: Vec<BoundaryCondition<D>>,
 }
-impl<const D:usize> Truss<D>{
-    pub fn node(&self, node_id: usize) -> &Node<D>{
+impl<const D: usize> Truss<D> {
+    pub fn node(&self, node_id: usize) -> &Node<D> {
         &self.nodes[self.node_index(node_id)]
     }
 
-    fn node_index(&self, node_id: usize) -> usize{
-        for i in 0..self.nodes.len(){
-            if self.nodes[i].id == node_id{
+    fn node_index(&self, node_id: usize) -> usize {
+        for i in 0..self.nodes.len() {
+            if self.nodes[i].id == node_id {
                 return i;
             }
         }
         panic!("no node with that ID")
     }
 
-    fn calculate_global_load_vector(&self) -> DVector<f64>{
+    fn calculate_global_load_vector(&self) -> DVector<f64> {
         let number_of_dof = self.nodes.len() * D;
         let mut global_loads_vector = DVector::zeros(number_of_dof);
-        for load in self.loads.iter(){
+        for load in self.loads.iter() {
             let node_dof = self.node_index(load.node_id) * D;
-            for i in 0..load.force.len(){
-                global_loads_vector[node_dof+i] += load.force[i];
+            for i in 0..load.force.len() {
+                global_loads_vector[node_dof + i] += load.force[i];
             }
         }
         global_loads_vector
     }
-    
-    fn calculate_dofs_to_cut(&self) -> Vec<bool>{
+
+    fn calculate_dofs_to_cut(&self) -> Vec<bool> {
         let number_of_dof = self.nodes.len() * D;
         let mut remove_dof = vec![false; number_of_dof];
 
-        for boundary_condition in self.boundary_conditions.iter(){
+        for boundary_condition in self.boundary_conditions.iter() {
             let dof = self.node_index(boundary_condition.node_id) * D;
-            for i in 0..boundary_condition.fixed_directions.len(){
-                if boundary_condition.fixed_directions[i]{
+            for i in 0..boundary_condition.fixed_directions.len() {
+                if boundary_condition.fixed_directions[i] {
                     remove_dof[dof + i] = true;
                 }
             }
@@ -60,9 +60,10 @@ impl<const D:usize> Truss<D>{
         remove_dof
     }
 
-    fn calculate_cut_global_load_vector(&self, global_load_vector: DVector<f64>) -> DVector<f64>{
+    fn calculate_cut_global_load_vector(&self, global_load_vector: DVector<f64>) -> DVector<f64> {
         let remove_dof = self.calculate_dofs_to_cut();
-        let retained_dofs: Vec<usize> = remove_dof.iter()
+        let retained_dofs: Vec<usize> = remove_dof
+            .iter()
             .enumerate()
             .filter_map(|(index, removed)| (!removed).then_some(index))
             .collect();
@@ -73,15 +74,15 @@ impl<const D:usize> Truss<D>{
         )
     }
 
-    fn calculate_cut_global_stiffness_matrix(&self) -> CscMatrix<f64>{
+    fn calculate_cut_global_stiffness_matrix(&self) -> CscMatrix<f64> {
         let is_removed = self.calculate_dofs_to_cut();
 
         let mut map: Vec<Option<usize>> = Vec::new();
         let mut next_index = 0;
-        for i in 0..is_removed.len(){
-            if is_removed[i]{
+        for i in 0..is_removed.len() {
+            if is_removed[i] {
                 map.push(None);
-            }else{
+            } else {
                 map.push(Some(next_index));
                 next_index += 1;
             }
@@ -95,21 +96,24 @@ impl<const D:usize> Truss<D>{
             let node_1_index = self.node_index(element.element.node_1_id);
             let node_2_index = self.node_index(element.element.node_2_id);
 
-            let mut dof  = vec![0; D * 2];
+            let mut dof = vec![0; D * 2];
 
-            for i in 0..D{
+            for i in 0..D {
                 dof[i] = node_1_index * D + i;
             }
 
-            for i in 0..D{
+            for i in 0..D {
                 dof[D + i] = node_2_index * D + i;
             }
 
-
-            for i in 0..D*2{
-                for j in 0..D*2{
-                    if map[dof[i]] != None && map[dof[j]] != None{
-                        coo.push(map[dof[i]].unwrap(), map[dof[j]].unwrap(), global_elemental_stiffness_matrix[(i, j)])
+            for i in 0..D * 2 {
+                for j in 0..D * 2 {
+                    if map[dof[i]] != None && map[dof[j]] != None {
+                        coo.push(
+                            map[dof[i]].unwrap(),
+                            map[dof[j]].unwrap(),
+                            global_elemental_stiffness_matrix[(i, j)],
+                        )
                     }
                 }
             }
@@ -117,73 +121,74 @@ impl<const D:usize> Truss<D>{
         CscMatrix::from(&coo)
     }
 
-    pub fn element_views(&self) -> impl Iterator<Item = ElementView<'_,D>>{
-        self.elements.iter().map(|element| ElementView{
+    pub fn element_views(&self) -> impl Iterator<Item = ElementView<'_, D>> {
+        self.elements.iter().map(|element| ElementView {
             element,
             node_1: self.node(element.node_1_id),
             node_2: self.node(element.node_2_id),
         })
     }
-    fn calculate_displacements(&self, global_load_vector: DVector<f64>) -> DVector<f64>{
+    fn calculate_displacements(&self, global_load_vector: DVector<f64>) -> DVector<f64> {
         let cut_load_vector = self.calculate_cut_global_load_vector(global_load_vector);
 
-        let chol = CscCholesky::factor(&self.calculate_cut_global_stiffness_matrix()).expect("The reduced stiffness matrix is singular");
+        let chol = CscCholesky::factor(&self.calculate_cut_global_stiffness_matrix())
+            .expect("The reduced stiffness matrix is singular");
         let reduced_displacement_solution = chol.solve(&cut_load_vector);
 
         let mut displacements_used = 0;
         let removed_dofs = self.calculate_dofs_to_cut();
         let num_dofs = removed_dofs.len();
         let mut displacements = DVector::from_element(num_dofs, 0.0);
-        for i in 0..num_dofs{
-            if removed_dofs[i]{
+        for i in 0..num_dofs {
+            if removed_dofs[i] {
                 continue;
             }
             displacements[i] = reduced_displacement_solution[displacements_used];
             displacements_used += 1;
         }
-        return displacements
+        return displacements;
     }
 
-    pub fn solve_truss(&self) -> TrussResult<D>{
+    pub fn solve_truss(&self) -> TrussResult<D> {
         let global_load_vector = self.calculate_global_load_vector();
 
         let displacements = self.calculate_displacements(global_load_vector);
 
         let mut element_results: Vec<ElementResult<D>> = vec![];
 
-        for element in self.element_views(){
+        for element in self.element_views() {
             let node_1_index = self.node_index(element.element.node_1_id);
             let node_2_index = self.node_index(element.element.node_2_id);
             let mut u1 = SVector::<f64, D>::zeros();
-            for i in 0..D{
+            for i in 0..D {
                 u1[i] = displacements[node_1_index * D + i];
             }
             let mut u2 = SVector::<f64, D>::zeros();
-            for i in 0..D{
+            for i in 0..D {
                 u2[i] = displacements[node_2_index * D + i];
             }
-
 
             let element_result = element.result(&u1, &u2);
             element_results.push(element_result);
         }
 
         let mut reactions: Vec<Reaction<D>> = vec![];
-        for boundary_condition in &self.boundary_conditions{
+        for boundary_condition in &self.boundary_conditions {
             let mut force: Force<D> = Force(SVector::<f64, D>::zeros());
-            for element_result in &element_results{
-                if element_result.node_1_id == boundary_condition.node_id{
-                    for i in 0..D{
-                        force[i] -= element_result.axial_force * element_result.direction_vector(self)[i]
+            for element_result in &element_results {
+                if element_result.node_1_id == boundary_condition.node_id {
+                    for i in 0..D {
+                        force[i] -=
+                            element_result.axial_force * element_result.direction_vector(self)[i]
                     }
-                }
-                else if element_result.node_2_id == boundary_condition.node_id {
-                    for i in 0..D{
-                        force[i] += element_result.axial_force * element_result.direction_vector(self)[i]
+                } else if element_result.node_2_id == boundary_condition.node_id {
+                    for i in 0..D {
+                        force[i] +=
+                            element_result.axial_force * element_result.direction_vector(self)[i]
                     }
                 }
             }
-            let reaction = Reaction{
+            let reaction = Reaction {
                 node_id: boundary_condition.node_id,
                 force: force,
             };
@@ -191,25 +196,23 @@ impl<const D:usize> Truss<D>{
         }
 
         let mut nodal_displacements: Vec<NodalDisplacement<D>> = vec![];
-        for node in &self.nodes{
+        for node in &self.nodes {
             let dof = self.node_index(node.id) * D;
             let mut displacement = Displacement(SVector::<f64, D>::zeros());
-            for i in 0..D{
+            for i in 0..D {
                 displacement[i] = displacements[dof + i];
             }
-            let nodal_displacement = NodalDisplacement{
+            let nodal_displacement = NodalDisplacement {
                 node_id: node.id,
                 displacement,
             };
             nodal_displacements.push(nodal_displacement);
         }
 
-
-        return TrussResult{
+        return TrussResult {
             displacements: nodal_displacements,
             reactions: reactions,
             element_results: element_results,
-        }
-
+        };
     }
 }

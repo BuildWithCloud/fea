@@ -1,12 +1,12 @@
 mod io;
 mod model;
-mod results;
 mod plotting;
+mod results;
 
 use io::truss_file::read_truss;
 use model::truss::Truss;
-use std::path::Path;
 use plotting::plot;
+use std::path::Path;
 
 fn main() {
     let input_path = std::env::args().nth(1).unwrap_or_else(|| {
@@ -29,10 +29,6 @@ fn main() {
     let path = "./plots/version1.png";
     plot::undeformed_truss(&truss, path).unwrap();
 
-    let path =  "./plots/deformed.png";
+    let path = "./plots/deformed.png";
     plot::deformed_truss(&truss, &result, 1.0, path).unwrap();
-
-
 }
-
-
