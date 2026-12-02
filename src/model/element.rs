@@ -44,8 +44,8 @@ impl<const D: usize> ElementView<'_, D> {
         stiffness_matrix
             .view_mut((D, 0), (D, D))
             .copy_from(&b.neg());
-        stiffness_matrix = stiffness_matrix * self.axial_stiffness();
-        return stiffness_matrix;
+        stiffness_matrix *= self.axial_stiffness();
+        stiffness_matrix
     }
 
     pub fn result(&self, u1: &SVector<f64, D>, u2: &SVector<f64, D>) -> ElementResult<D> {
@@ -57,9 +57,9 @@ impl<const D: usize> ElementView<'_, D> {
         ElementResult {
             node_1_id: self.node_1.id,
             node_2_id: self.node_2.id,
-            axial_force: axial_force,
-            stress: stress,
-            strain: strain,
+            axial_force,
+            stress,
+            strain,
         }
     }
 }

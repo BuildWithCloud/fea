@@ -1,4 +1,5 @@
 #[derive(Debug)]
+#[allow(dead_code)]
 pub enum TrussError {
     DuplicateNodeId { node_id: usize },
     NonExistentNodeId { node_id: usize },

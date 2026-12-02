@@ -7,7 +7,7 @@ pub struct Force<const D: usize>(pub SVector<f64, D>);
 impl<const D: usize> Deref for Force<D> {
     type Target = SVector<f64, D>;
     fn deref(&self) -> &SVector<f64, D> {
-        return &self.0;
+        &self.0
     }
 }
 

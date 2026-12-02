@@ -79,9 +79,9 @@ pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std:
         5,
         &BLACK,
         &|c, s, st| {
-            return EmptyElement::at(c)    // We want to construct a composed element on-the-fly
+            EmptyElement::at(c)    // We want to construct a composed element on-the-fly
             + Circle::new((0,0),s,st.filled()) // At this point, the new pixel coordinate is established
-            + Text::new(format!("{:?}", c), (10, 0), ("sans-serif", 18).into_font());
+            + Text::new(format!("{:?}", c), (10, 0), ("sans-serif", 18).into_font())
         },
     ))?;
 
@@ -103,9 +103,9 @@ pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std:
         5,
         &BLUE,
         &|c, s, st| {
-            return EmptyElement::at(c)    // We want to construct a composed element on-the-fly
+            EmptyElement::at(c)    // We want to construct a composed element on-the-fly
             + Circle::new((0,0),s,st.filled()) // At this point, the new pixel coordinate is established
-            + Text::new(format!("{:?}", c), (10, 0), ("sans-serif", 10).into_font());
+            + Text::new(format!("{:?}", c), (10, 0), ("sans-serif", 10).into_font())
         },
     ))?;
 
@@ -135,7 +135,7 @@ pub fn deformed_truss(
     };
 
     let deformed_nodes: Vec<(f64, f64)> =
-        truss.nodes.iter().map(|n| deformed_position(n)).collect();
+        truss.nodes.iter().map(&deformed_position).collect();
 
     let min_x = deformed_nodes
         .iter()
@@ -217,8 +217,8 @@ pub fn deformed_truss(
         5,
         &BLACK,
         &|c, s, st| {
-            return EmptyElement::at(c)    // We want to construct a composed element on-the-fly
-            + Circle::new((0,0),s,st.filled()); // At this point, the new pixel coordinate is established
+            EmptyElement::at(c)    // We want to construct a composed element on-the-fly
+            + Circle::new((0,0),s,st.filled())// At this point, the new pixel coordinate is established
         },
     ))?;
 
@@ -240,8 +240,8 @@ pub fn deformed_truss(
         5,
         &BLUE,
         &|c, s, st| {
-            return EmptyElement::at(c)    // We want to construct a composed element on-the-fly
-            + Circle::new((0,0),s,st.filled()); // At this point, the new pixel coordinate is established
+            EmptyElement::at(c)    // We want to construct a composed element on-the-fly
+            + Circle::new((0,0),s,st.filled())// At this point, the new pixel coordinate is established
         },
     ))?;
 

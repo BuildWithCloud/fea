@@ -108,7 +108,7 @@ impl<const D: usize> Truss<D> {
 
             for i in 0..D * 2 {
                 for j in 0..D * 2 {
-                    if map[dof[i]] != None && map[dof[j]] != None {
+                    if map[dof[i]].is_some() && map[dof[j]].is_some() {
                         coo.push(
                             map[dof[i]].unwrap(),
                             map[dof[j]].unwrap(),
@@ -146,7 +146,7 @@ impl<const D: usize> Truss<D> {
             displacements[i] = reduced_displacement_solution[displacements_used];
             displacements_used += 1;
         }
-        return displacements;
+        displacements
     }
 
     pub fn solve_truss(&self) -> TrussResult<D> {
@@ -190,7 +190,7 @@ impl<const D: usize> Truss<D> {
             }
             let reaction = Reaction {
                 node_id: boundary_condition.node_id,
-                force: force,
+                force,
             };
             reactions.push(reaction);
         }
@@ -209,10 +209,10 @@ impl<const D: usize> Truss<D> {
             nodal_displacements.push(nodal_displacement);
         }
 
-        return TrussResult {
+        TrussResult {
             displacements: nodal_displacements,
-            reactions: reactions,
-            element_results: element_results,
-        };
+            reactions,
+            element_results,
+        }
     }
 }
