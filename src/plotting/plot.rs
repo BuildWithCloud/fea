@@ -4,22 +4,22 @@ use crate::{Truss, results::truss_result::TrussResult};
 
 pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std::error::Error>> {
     let min_x = truss
-        .nodes
+        .nodes()
         .iter()
         .map(|n| n.position.x)
         .fold(f64::INFINITY, f64::min);
     let min_y = truss
-        .nodes
+        .nodes()
         .iter()
         .map(|n| n.position.y)
         .fold(f64::INFINITY, f64::min);
     let max_x = truss
-        .nodes
+        .nodes()
         .iter()
         .map(|n| n.position.x)
         .fold(f64::NEG_INFINITY, f64::max);
     let max_y = truss
-        .nodes
+        .nodes()
         .iter()
         .map(|n| n.position.y)
         .fold(f64::NEG_INFINITY, f64::max);
@@ -54,7 +54,7 @@ pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std:
         .draw()?;
 
     // One LineSeries per element, so each line can get its own style later.
-    for element in &truss.elements {
+    for element in truss.elements() {
         let node_1 = truss.node(element.node_1_id);
         let node_2 = truss.node(element.node_2_id);
         let p1 = (node_1.position.x, node_1.position.y);
@@ -66,7 +66,7 @@ pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std:
 
     // boundary conditions
     let boundary_points: Vec<(f64, f64)> = truss
-        .boundary_conditions
+        .boundary_conditions()
         .iter()
         .map(|bc| {
             let node = truss.node(bc.node_id);
@@ -87,11 +87,11 @@ pub fn undeformed_truss(truss: &Truss<2>, path: &str) -> Result<(), Box<dyn std:
 
     // free dofs
     let points: Vec<(f64, f64)> = truss
-        .nodes
+        .nodes()
         .iter()
         .filter(|n| {
             !truss
-                .boundary_conditions
+                .boundary_conditions()
                 .iter()
                 .any(|bc| bc.node_id == n.id)
         })
@@ -135,7 +135,7 @@ pub fn deformed_truss(
     };
 
     let deformed_nodes: Vec<(f64, f64)> =
-        truss.nodes.iter().map(&deformed_position).collect();
+        truss.nodes().iter().map(&deformed_position).collect();
 
     let min_x = deformed_nodes
         .iter()
@@ -207,7 +207,7 @@ pub fn deformed_truss(
 
     // boundary conditions
     let boundary_points: Vec<(f64, f64)> = truss
-        .boundary_conditions
+        .boundary_conditions()
         .iter()
         .map(|bc| deformed_position(truss.node(bc.node_id)))
         .collect();
@@ -228,7 +228,7 @@ pub fn deformed_truss(
         .iter()
         .filter(|n| {
             !truss
-                .boundary_conditions
+                .boundary_conditions()
                 .iter()
                 .any(|bc| bc.node_id == n.node_id)
         })

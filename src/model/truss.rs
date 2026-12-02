@@ -1,3 +1,5 @@
+use std::collections::{HashMap, HashSet};
+
 use nalgebra::{DVector, SVector};
 use nalgebra_sparse::factorization::CscCholesky;
 use nalgebra_sparse::{CooMatrix, CscMatrix};
@@ -7,6 +9,7 @@ use crate::model::element::{Element, ElementView};
 use crate::model::force::Force;
 use crate::model::load::Load;
 use crate::model::node::Node;
+use crate::model::truss_error::TrussError;
 use crate::results::displacement::Displacement;
 use crate::results::element_result::ElementResult;
 use crate::results::nodal_displacement::NodalDisplacement;
@@ -14,12 +17,98 @@ use crate::results::reaction::Reaction;
 use crate::results::truss_result::TrussResult;
 
 pub struct Truss<const D: usize> {
-    pub nodes: Vec<Node<D>>,
-    pub elements: Vec<Element>,
-    pub loads: Vec<Load<D>>,
-    pub boundary_conditions: Vec<BoundaryCondition<D>>,
+    nodes: Vec<Node<D>>,
+    elements: Vec<Element>,
+    loads: Vec<Load<D>>,
+    boundary_conditions: Vec<BoundaryCondition<D>>,
 }
 impl<const D: usize> Truss<D> {
+    pub fn new(nodes: Vec<Node<D>>, elements: Vec<Element>, loads: Vec<Load<D>>, boundary_conditions: Vec<BoundaryCondition<D>>) -> Result<Self, TrussError>{
+        let mut ids = HashSet::new();
+        for node in &nodes{
+            if !ids.insert(node.id){
+                return Err(TrussError::DuplicateNodeId { node_id: (node.id) });
+            }
+        }
+
+        for element in &elements{
+            if !ids.contains(&element.node_1_id){
+                return Err(TrussError::NonExistentNodeId { node_id: (element.node_1_id) });
+            }
+            if !ids.contains(&element.node_2_id){
+                return Err(TrussError::NonExistentNodeId { node_id: element.node_2_id });
+            }
+            if element.node_1_id == element.node_2_id{
+                return Err(TrussError::ElementConnectsToSelf { node_id: (element.node_1_id) });
+            }
+        }
+
+        ids.clear();
+        for boundary_condition in &boundary_conditions{
+            if !ids.insert(boundary_condition.node_id){
+                return Err(TrussError::NodeHasMultipleBoundaryConditions { node_id: (boundary_condition.node_id) });
+            }
+        }
+
+        // Spacial Hash to find if two nodes are in the same space
+        // Cells are node_tolerance wide, so any node within tolerance of another
+        // must be in the same cell or one of its 3^D neighbours.
+        let node_tolerance = 1e-9;
+        let mut grid: HashMap<[i64; D], Vec<usize>> = HashMap::new();
+        for (i, node) in nodes.iter().enumerate() {
+            let cell: [i64; D] = std::array::from_fn(|axis| {
+                (node.position[axis] / node_tolerance).floor() as i64
+            });
+
+            // Visit all 3^D neighbouring cells by reading k as a base-3 number,
+            // one digit per axis, each digit mapping to an offset of -1, 0 or +1.
+            for k in 0..3usize.pow(D as u32) {
+                let mut neighbour = cell;
+                let mut digits = k;
+                for axis_cell in neighbour.iter_mut() {
+                    *axis_cell = axis_cell.saturating_add((digits % 3) as i64 - 1);
+                    digits /= 3;
+                }
+
+                if let Some(candidates) = grid.get(&neighbour) {
+                    for &j in candidates {
+                        if (node.position - nodes[j].position).norm() < node_tolerance {
+                            return Err(TrussError::MultipleNodesInOneLocation {
+                                node_ids: vec![nodes[j].id, node.id],
+                            });
+                        }
+                    }
+                }
+            }
+
+            grid.entry(cell).or_default().push(i);
+        }
+
+        Ok(Truss{
+            nodes,
+            elements,
+            loads,
+            boundary_conditions,
+        })
+
+    }
+
+    pub fn nodes(&self) -> &[Node<D>] {
+        &self.nodes
+    }
+
+    pub fn elements(&self) -> &[Element] {
+        &self.elements
+    }
+
+    pub fn loads(&self) -> &[Load<D>] {
+        &self.loads
+    }
+
+    pub fn boundary_conditions(&self) -> &[BoundaryCondition<D>] {
+        &self.boundary_conditions
+    }
+
     pub fn node(&self, node_id: usize) -> &Node<D> {
         &self.nodes[self.node_index(node_id)]
     }

@@ -83,7 +83,7 @@ impl TrussFile {
     fn from_truss(truss: &Truss<2>) -> TrussFile {
         TrussFile {
             nodes: truss
-                .nodes
+                .nodes()
                 .iter()
                 .map(|n| NodeFile {
                     id: n.id,
@@ -92,7 +92,7 @@ impl TrussFile {
                 })
                 .collect(),
             elements: truss
-                .elements
+                .elements()
                 .iter()
                 .map(|e| ElementFile {
                     node_1: e.node_1_id,
@@ -102,7 +102,7 @@ impl TrussFile {
                 })
                 .collect(),
             loads: truss
-                .loads
+                .loads()
                 .iter()
                 .map(|l| LoadFile {
                     node: l.node_id,
@@ -111,7 +111,7 @@ impl TrussFile {
                 })
                 .collect(),
             boundary_conditions: truss
-                .boundary_conditions
+                .boundary_conditions()
                 .iter()
                 .map(|b| BoundaryConditionFile {
                     node: b.node_id,
@@ -187,35 +187,36 @@ impl TrussFile {
             }
         }
 
-        Ok(Truss {
-            nodes,
-            elements: self
-                .elements
-                .into_iter()
-                .map(|e| Element {
-                    node_1_id: e.node_1,
-                    node_2_id: e.node_2,
-                    youngs_modulus: e.youngs_modulus,
-                    area: e.area,
-                })
-                .collect(),
-            loads: self
-                .loads
-                .into_iter()
-                .map(|l| Load {
-                    node_id: l.node,
-                    force: Force(vector![l.x_force, l.y_force]),
-                })
-                .collect(),
-            boundary_conditions: self
-                .boundary_conditions
-                .into_iter()
-                .map(|b| BoundaryCondition {
-                    node_id: b.node,
-                    fixed_directions: vector![b.x_fixed, b.y_fixed],
-                })
-                .collect(),
-        })
+        let elements: Vec<Element> = self
+            .elements
+            .into_iter()
+            .map(|e| Element {
+                node_1_id: e.node_1,
+                node_2_id: e.node_2,
+                youngs_modulus: e.youngs_modulus,
+                area: e.area,
+            })
+            .collect();
+        let loads: Vec<Load<2>> = self
+            .loads
+            .into_iter()
+            .map(|l| Load {
+                node_id: l.node,
+                force: Force(vector![l.x_force, l.y_force]),
+            })
+            .collect();
+        let boundary_conditions: Vec<BoundaryCondition<2>> = self
+            .boundary_conditions
+            .into_iter()
+            .map(|b| BoundaryCondition {
+                node_id: b.node,
+                fixed_directions: vector![b.x_fixed, b.y_fixed],
+            })
+            .collect();
+
+        // TrussError doesn't implement std::error::Error, so convert it to a message.
+        Truss::new(nodes, elements, loads, boundary_conditions)
+            .map_err(|e| format!("invalid truss: {e:?}").into())
     }
 }
 
@@ -230,12 +231,12 @@ mod tests {
         let copy = truss_from_json(&json).unwrap();
 
         assert_eq!(truss_to_json(&copy).unwrap(), json);
-        assert_eq!(copy.nodes.len(), original.nodes.len());
-        assert_eq!(copy.elements.len(), original.elements.len());
-        assert_eq!(copy.loads.len(), original.loads.len());
+        assert_eq!(copy.nodes().len(), original.nodes().len());
+        assert_eq!(copy.elements().len(), original.elements().len());
+        assert_eq!(copy.loads().len(), original.loads().len());
         assert_eq!(
-            copy.boundary_conditions.len(),
-            original.boundary_conditions.len()
+            copy.boundary_conditions().len(),
+            original.boundary_conditions().len()
         );
     }
 }
