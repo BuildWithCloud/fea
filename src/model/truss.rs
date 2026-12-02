@@ -1,4 +1,4 @@
-use nalgebra::{DVector, SVector, dvector, vector};
+use nalgebra::{DVector, SVector};
 use nalgebra_sparse::factorization::CscCholesky;
 use nalgebra_sparse::{CooMatrix, CscMatrix};
 
@@ -124,9 +124,6 @@ impl<const D:usize> Truss<D>{
             node_2: self.node(element.node_2_id),
         })
     }
-}
-
-impl Truss<2>{
     fn calculate_displacements(&self, global_load_vector: DVector<f64>) -> DVector<f64>{
         let cut_load_vector = self.calculate_cut_global_load_vector(global_load_vector);
 
@@ -147,52 +144,62 @@ impl Truss<2>{
         return displacements
     }
 
-    pub fn solve_truss(&self) -> TrussResult<2>{
+    pub fn solve_truss(&self) -> TrussResult<D>{
         let global_load_vector = self.calculate_global_load_vector();
 
         let displacements = self.calculate_displacements(global_load_vector);
 
-        let mut element_results: Vec<ElementResult<2>> = vec![];
+        let mut element_results: Vec<ElementResult<D>> = vec![];
 
         for element in self.element_views(){
             let node_1_index = self.node_index(element.element.node_1_id);
             let node_2_index = self.node_index(element.element.node_2_id);
-            let dof = [node_1_index * 2, node_1_index * 2 + 1, node_2_index * 2, node_2_index * 2 + 1];
+            let mut u1 = SVector::<f64, D>::zeros();
+            for i in 0..D{
+                u1[i] = displacements[node_1_index * D + i];
+            }
+            let mut u2 = SVector::<f64, D>::zeros();
+            for i in 0..D{
+                u2[i] = displacements[node_2_index * D + i];
+            }
 
-            let u1 = SVector::<f64, 2>::new(displacements[dof[0]], displacements[dof[1]]);
-            let u2 = SVector::<f64, 2>::new(displacements[dof[2]], displacements[dof[3]]);
 
             let element_result = element.result(&u1, &u2);
             element_results.push(element_result);
         }
 
-        let mut reactions: Vec<Reaction<2>> = vec![];
+        let mut reactions: Vec<Reaction<D>> = vec![];
         for boundary_condition in &self.boundary_conditions{
-            let mut force_x = 0.0;
-            let mut force_y = 0.0;
+            let mut force: Force<D> = Force(SVector::<f64, D>::zeros());
             for element_result in &element_results{
                 if element_result.node_1_id == boundary_condition.node_id{
-                    force_x -= element_result.axial_force * element_result.direction_vector(self)[0];
-                    force_y -= element_result.axial_force * element_result.direction_vector(self)[1];
+                    for i in 0..D{
+                        force[i] -= element_result.axial_force * element_result.direction_vector(self)[i]
+                    }
                 }
                 else if element_result.node_2_id == boundary_condition.node_id {
-                    force_x += element_result.axial_force * element_result.direction_vector(self)[0];
-                    force_y += element_result.axial_force * element_result.direction_vector(self)[1];
+                    for i in 0..D{
+                        force[i] += element_result.axial_force * element_result.direction_vector(self)[i]
+                    }
                 }
             }
             let reaction = Reaction{
                 node_id: boundary_condition.node_id,
-                force: Force(vector![force_x, force_y]),
+                force: force,
             };
             reactions.push(reaction);
         }
 
-        let mut nodal_displacements: Vec<NodalDisplacement<2>> = vec![];
+        let mut nodal_displacements: Vec<NodalDisplacement<D>> = vec![];
         for node in &self.nodes{
-            let dof = self.node_index(node.id) * 2;
+            let dof = self.node_index(node.id) * D;
+            let mut displacement = Displacement(SVector::<f64, D>::zeros());
+            for i in 0..D{
+                displacement[i] = displacements[dof + i];
+            }
             let nodal_displacement = NodalDisplacement{
                 node_id: node.id,
-                displacement: Displacement(vector![displacements[dof], displacements[dof+1]]),
+                displacement,
             };
             nodal_displacements.push(nodal_displacement);
         }
@@ -205,5 +212,4 @@ impl Truss<2>{
         }
 
     }
-
 }
