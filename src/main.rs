@@ -9,7 +9,6 @@ use plotting::plot;
 use results::truss_result::TrussResult;
 use std::path::Path;
 
-use crate::results::element_result;
 
 fn main() {
     let input_path = std::env::args().nth(1).unwrap_or_else(|| {
