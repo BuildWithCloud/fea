@@ -9,6 +9,8 @@ use plotting::plot;
 use results::truss_result::TrussResult;
 use std::path::Path;
 
+use crate::results::element_result;
+
 fn main() {
     let input_path = std::env::args().nth(1).unwrap_or_else(|| {
         eprintln!("usage: cargo run <path-to-truss.json>");
@@ -27,11 +29,19 @@ fn main() {
             let result = solve_and_print(&truss);
 
             plot::undeformed_truss(&truss, "./plots/version1.png").unwrap();
-            plot::deformed_truss(&truss, &result, 1.0, "./plots/deformed.png").unwrap();
+            plot::deformed_truss(&truss, &result, 1000.0, "./plots/deformed.png").unwrap();
         }
         3 => {
-            // Plotting is 2D only, so 3D trusses are solved and printed.
-            solve_and_print(&load::<3>(path));
+            let truss = load::<3>(path);
+            let result = solve_and_print(&truss);
+
+            let view = plot::View {
+                yaw: 0.5,
+                pitch: 0.3,
+            };
+            plot::undeformed_truss_3d(&truss, view, "./plots/undeformed_3d.png").unwrap();
+            plot::deformed_truss_3d(&truss, &result, 10.0, view, "./plots/deformed_3d.png")
+                .unwrap();
         }
         n => {
             eprintln!("unsupported dimension {n}: nodes must have 2 or 3 coordinates");
@@ -51,7 +61,12 @@ fn solve_and_print<const D: usize>(truss: &Truss<D>) -> TrussResult<D> {
     let result = truss.solve_truss();
     let displacements = &result.displacements;
     let reactions = &result.reactions;
+    let mut stresses = vec![0.0; result.element_results.len()];
+    for (i, element_result) in result.element_results.iter().enumerate(){
+        stresses[i] = element_result.stress;
+    }
     println!("displacements: {displacements:#?}");
     println!("reactions: {reactions:#?}");
+    println!("stresses: {stresses:#?}");
     result
 }
