@@ -114,8 +114,8 @@ impl<const D: usize> Truss<D> {
     }
 
     fn node_index(&self, node_id: usize) -> usize {
-        for i in 0..self.nodes.len() {
-            if self.nodes[i].id == node_id {
+        for (i, node) in self.nodes.iter().enumerate().take(self.nodes.len()){ 
+            if node.id == node_id {
                 return i;
             }
         }
@@ -168,8 +168,8 @@ impl<const D: usize> Truss<D> {
 
         let mut map: Vec<Option<usize>> = Vec::new();
         let mut next_index = 0;
-        for i in 0..is_removed.len() {
-            if is_removed[i] {
+        for removed in &is_removed{
+            if *removed {
                 map.push(None);
             } else {
                 map.push(Some(next_index));
@@ -185,22 +185,22 @@ impl<const D: usize> Truss<D> {
             let node_1_index = self.node_index(element.element.node_1_id);
             let node_2_index = self.node_index(element.element.node_2_id);
 
-            let mut dof = vec![0; D * 2];
+            let mut dofs = vec![0; D * 2];
 
-            for i in 0..D {
-                dof[i] = node_1_index * D + i;
+            for (i, dof) in dofs.iter_mut().enumerate().take(D) {
+                *dof = node_1_index * D + i;
             }
 
             for i in 0..D {
-                dof[D + i] = node_2_index * D + i;
+                dofs[D + i] = node_2_index * D + i;
             }
 
             for i in 0..D * 2 {
                 for j in 0..D * 2 {
-                    if map[dof[i]].is_some() && map[dof[j]].is_some() {
+                    if map[dofs[i]].is_some() && map[dofs[j]].is_some() {
                         coo.push(
-                            map[dof[i]].unwrap(),
-                            map[dof[j]].unwrap(),
+                            map[dofs[i]].unwrap(),
+                            map[dofs[j]].unwrap(),
                             global_elemental_stiffness_matrix[(i, j)],
                         )
                     }
