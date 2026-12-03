@@ -3,7 +3,7 @@ mod model;
 mod plotting;
 mod results;
 
-use io::truss_file::read_truss;
+use io::truss_file_2d::read_truss;
 use model::truss::Truss;
 use plotting::plot;
 use std::path::Path;
