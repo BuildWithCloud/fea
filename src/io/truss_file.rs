@@ -16,6 +16,7 @@ use crate::model::position::Position;
 use crate::model::truss::Truss;
 
 #[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct NodeFile {
     id: usize,
     x: f64,
@@ -23,6 +24,7 @@ struct NodeFile {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ElementFile {
     node_1: usize,
     node_2: usize,
@@ -31,6 +33,7 @@ struct ElementFile {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LoadFile {
     node: usize,
     #[serde(default)]
@@ -40,6 +43,7 @@ struct LoadFile {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct BoundaryConditionFile {
     node: usize,
     #[serde(default)]
@@ -49,6 +53,7 @@ struct BoundaryConditionFile {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct TrussFile {
     nodes: Vec<NodeFile>,
     elements: Vec<ElementFile>,
