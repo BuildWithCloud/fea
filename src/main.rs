@@ -44,7 +44,7 @@ fn main() {
             plot::undeformed_truss_3d(&truss, view, "./plots/undeformed_3d.png").unwrap();
             plot::deformed_truss_3d(&truss, &result, 10.0, view, "./plots/deformed_3d.png")
                 .unwrap();
-            rerun.add_3d(&truss, &result, Deformed::Deformed { deformation_scale: (100.0) });
+            rerun.add_3d(&truss, &result, &Deformed::Deformed { deformation_scale: (400.0) });
         }
         n => {
             eprintln!("unsupported dimension {n}: nodes must have 2 or 3 coordinates");

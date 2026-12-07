@@ -1,4 +1,5 @@
 use re_sdk::{RecordingStream, RecordingStreamBuilder};
+use rerun::Color;
 use ::rerun::{LineStrip3D, LineStrips3D, Vec3D};
 
 use crate::{model::{position::Position, truss::Truss}, results::truss_result::TrussResult};
@@ -18,29 +19,40 @@ impl ReRun{
         ReRun { recording_stream }
     }
 
-    pub fn add_3d(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: Deformed){
+    pub fn add_3d(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed){
         let mut line_strips  = Vec::new();
         let all_positions = self.get_positions(truss, result, deformed);
+        let all_colours = self.get_colours( result);
 
         for position in all_positions{
-            line_strips.push( LineStrip3D(
+            let mut line_strip_3d = LineStrip3D(
                 position.iter()
                 .map(|&position| -> Vec3D{
                     let array: [f32; 3] = [position.x as f32, position.y as f32, position.z as f32];
                     array.into()
                 } )
                 .collect()
-            ));
+            );
+
             
+            line_strips.push(line_strip_3d);
         }
 
-        let line_strips_3d = LineStrips3D::new(line_strips);
-
-        self.recording_stream.log("/truss", &line_strips_3d).unwrap();
+        // Note that this relies on the order being the same in truss.elements and result.element_results
+        let line_strips_3d = LineStrips3D::new(line_strips).with_colors(all_colours);
+        
+        match deformed{
+            Deformed::Undeformed =>{
+                self.recording_stream.log("/truss/Undeformed", &line_strips_3d).unwrap();
+            }
+            Deformed::Deformed {deformation_scale} =>{
+                self.recording_stream.log(format!("/truss/DeformedScale:{deformation_scale}"), &line_strips_3d).unwrap();
+            }
+        }
     }
 
 
-    fn get_positions(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: Deformed) -> Vec<[Position<3>; 2]>{
+    fn get_positions(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed) -> Vec<[Position<3>; 2]>{
         let mut positions: Vec<[Position<3>; 2]> = Vec::new();
         for element_view in truss.element_views(){
             let mut node_1_position = element_view.node_1.position;
@@ -53,10 +65,10 @@ impl ReRun{
                 Deformed::Deformed { deformation_scale } => {
                     for node_displacement in &result.displacements{
                     if node_displacement.node_id == element_view.node_1.id{
-                        node_1_position += node_displacement.displacement * deformation_scale;
+                        node_1_position += node_displacement.displacement * *deformation_scale;
                     }
                     if node_displacement.node_id == element_view.node_2.id{
-                        node_2_position += node_displacement.displacement * deformation_scale;
+                        node_2_position += node_displacement.displacement * *deformation_scale;
                     }
                 }
                 }
@@ -65,6 +77,42 @@ impl ReRun{
         } 
         positions 
     }
+
+    fn get_colours(&self, result: &TrussResult<3>) -> Vec<Color>{
+        let max_stress = result.element_results.iter().map(|e| e.stress).fold(f64::NEG_INFINITY, f64::max);
+        let min_stress = result.element_results.iter().map(|e| e.stress).fold(f64::INFINITY, f64::min);
+        let stress_range = max_stress - min_stress;
+
+        result.element_results.iter().map(|element_result| {
+            // Guard against divide-by-zero when all stresses are equal.
+            let t = if stress_range.abs() < f64::EPSILON {
+                0.0
+            } else {
+                ((element_result.stress - min_stress) / stress_range).clamp(0.0, 1.0)
+            };
+            // Hue 120° = green (min stress), 0° = red (max stress), same as plot.rs.
+            let (r, g, b) = hsl_to_rgb(120.0 * (1.0 - t), 1.0, 0.45);
+            Color::from_rgb(r, g, b)
+        }).collect()
+    }
+}
+
+/// Convert HSL (hue in degrees, saturation and lightness in [0, 1]) to 8-bit RGB.
+fn hsl_to_rgb(hue: f64, saturation: f64, lightness: f64) -> (u8, u8, u8) {
+    let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation;
+    let h = hue.rem_euclid(360.0) / 60.0;
+    let x = chroma * (1.0 - (h % 2.0 - 1.0).abs());
+    let (r, g, b) = match h as u32 {
+        0 => (chroma, x, 0.0),
+        1 => (x, chroma, 0.0),
+        2 => (0.0, chroma, x),
+        3 => (0.0, x, chroma),
+        4 => (x, 0.0, chroma),
+        _ => (chroma, 0.0, x),
+    };
+    let m = lightness - chroma / 2.0;
+    let to_u8 = |v: f64| ((v + m) * 255.0).round() as u8;
+    (to_u8(r), to_u8(g), to_u8(b))
 }
 
 
