@@ -7,20 +7,23 @@ use io::truss_file::{detect_dimension, read_truss};
 use model::truss::Truss;
 use plotting::plot;
 use results::truss_result::TrussResult;
-use std::path::Path;
+use std::{path::Path};
+
+use crate::plotting::rerun::ReRun;
 
 
 fn main() {
-    let input_path = std::env::args().nth(1).unwrap_or_else(|| {
-        eprintln!("usage: cargo run <path-to-truss.json>");
-        std::process::exit(1);
-    });
+    let input_path = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "truss_json/truss.json".to_string());
     let path = Path::new(&input_path);
 
     let dimension = detect_dimension(path).unwrap_or_else(|error| {
         eprintln!("failed to read truss: {error}");
         std::process::exit(1);
     });
+
+    let rerun = ReRun::new();
 
     match dimension {
         2 => {
@@ -41,6 +44,7 @@ fn main() {
             plot::undeformed_truss_3d(&truss, view, "./plots/undeformed_3d.png").unwrap();
             plot::deformed_truss_3d(&truss, &result, 10.0, view, "./plots/deformed_3d.png")
                 .unwrap();
+            rerun.add_3d_undeformed(truss);
         }
         n => {
             eprintln!("unsupported dimension {n}: nodes must have 2 or 3 coordinates");
