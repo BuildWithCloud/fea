@@ -21,6 +21,11 @@ impl ReRun{
     }
 
     pub fn add_3d(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed){
+        self.add_elements(truss, result, deformed);
+        self.add_loads(truss, result, deformed, 0.01);
+    }
+
+    pub fn add_elements(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed){
         let mut line_strips  = Vec::new();
         let all_positions = self.get_positions(truss, result, deformed);
         let all_colours = self.get_element_colours( result);
@@ -49,7 +54,6 @@ impl ReRun{
         }
         self.add_loads(truss, result, deformed, 0.01);
     }
-
 
     fn get_positions(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed) -> Vec<[Position<3>; 2]>{
         let mut positions: Vec<[Position<3>; 2]> = Vec::new();
