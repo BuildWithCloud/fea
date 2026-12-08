@@ -46,10 +46,10 @@ impl ReRun{
         
         match deformed{
             Deformed::Undeformed =>{
-                self.recording_stream.log("/truss/Undeformed", &line_strips_3d).unwrap();
+                self.recording_stream.log("/truss/Undeformed/Elements", &line_strips_3d).unwrap();
             }
             Deformed::Deformed {deformation_scale} =>{
-                self.recording_stream.log(format!("/truss/DeformedScale:{deformation_scale}"), &line_strips_3d).unwrap();
+                self.recording_stream.log(format!("/truss/DeformedScale:{deformation_scale}/Elements"), &line_strips_3d).unwrap();
             }
         }
         self.add_loads(truss, result, deformed, 0.01);
