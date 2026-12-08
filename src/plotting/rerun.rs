@@ -1,5 +1,6 @@
+use nalgebra::SVector;
 use re_sdk::{RecordingStream, RecordingStreamBuilder};
-use rerun::Color;
+use rerun::{Arrows3D, Color};
 use ::rerun::{LineStrip3D, LineStrips3D, Vec3D};
 
 use crate::{model::{position::Position, truss::Truss}, results::truss_result::TrussResult};
@@ -22,15 +23,12 @@ impl ReRun{
     pub fn add_3d(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed){
         let mut line_strips  = Vec::new();
         let all_positions = self.get_positions(truss, result, deformed);
-        let all_colours = self.get_colours( result);
+        let all_colours = self.get_element_colours( result);
 
         for position in all_positions{
             let mut line_strip_3d = LineStrip3D(
                 position.iter()
-                .map(|&position| -> Vec3D{
-                    let array: [f32; 3] = [position.x as f32, position.y as f32, position.z as f32];
-                    array.into()
-                } )
+                .map(|position| svector3_to_vec3(position.0))
                 .collect()
             );
 
@@ -49,6 +47,7 @@ impl ReRun{
                 self.recording_stream.log(format!("/truss/DeformedScale:{deformation_scale}"), &line_strips_3d).unwrap();
             }
         }
+        self.add_loads(truss, result, deformed, 0.01);
     }
 
 
@@ -78,7 +77,7 @@ impl ReRun{
         positions 
     }
 
-    fn get_colours(&self, result: &TrussResult<3>) -> Vec<Color>{
+    fn get_element_colours(&self, result: &TrussResult<3>) -> Vec<Color>{
         let max_stress = result.element_results.iter().map(|e| e.stress).fold(f64::NEG_INFINITY, f64::max);
         let min_stress = result.element_results.iter().map(|e| e.stress).fold(f64::INFINITY, f64::min);
         let stress_range = max_stress - min_stress;
@@ -95,6 +94,42 @@ impl ReRun{
             Color::from_rgb(r, g, b)
         }).collect()
     }
+
+    fn add_loads(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed, length_scale: f64){
+        let vectors: Vec<Vec3D>  = truss.loads().iter().map(|l| svector3_to_vec3(l.force.0 * length_scale)).collect();
+
+        let mut origins: Vec<Vec3D> = Vec::new();
+        for load in truss.loads().iter(){
+            let mut position = truss.node(load.node_id).position;
+            match deformed{
+                Deformed::Undeformed =>{}
+                Deformed::Deformed { deformation_scale } =>{
+                    for node_result in &result.displacements{
+                        if node_result.node_id == load.node_id{
+                            position += node_result.displacement * *deformation_scale;
+                        }
+                    }
+                }
+            }
+
+            origins.push(svector3_to_vec3(position.0));
+        }
+        
+        let arrows = Arrows3D::from_vectors(vectors).with_origins(origins);
+
+        match deformed{
+            Deformed::Undeformed =>{
+                self.recording_stream.log("/truss/Undeformed/Loads", &arrows).unwrap();
+            }
+            Deformed::Deformed {deformation_scale} =>{
+                self.recording_stream.log(format!("/truss/DeformedScale:{deformation_scale}/Loads"), &arrows).unwrap();
+            }
+        }
+    }
+}
+
+fn svector3_to_vec3(SVector: SVector<f64, 3>) -> Vec3D{
+    Vec3D([SVector[0] as f32, SVector[1] as f32, SVector[2] as f32])
 }
 
 /// Convert HSL (hue in degrees, saturation and lightness in [0, 1]) to 8-bit RGB.
