@@ -20,12 +20,12 @@ impl ReRun{
         ReRun { recording_stream }
     }
 
-    pub fn add_3d(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed){
+    pub fn add<const D: usize>(&self, truss: &Truss<D>, result: &TrussResult<D>, deformed: &Deformed){
         self.add_elements(truss, result, deformed);
         self.add_loads(truss, result, deformed, 0.01);
     }
 
-    pub fn add_elements(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed){
+    pub fn add_elements<const D: usize>(&self, truss: &Truss<D>, result: &TrussResult<D>, deformed: &Deformed){
         let mut line_strips  = Vec::new();
         let all_positions = self.get_positions(truss, result, deformed);
         let all_colours = self.get_element_colours( result);
@@ -52,10 +52,9 @@ impl ReRun{
                 self.recording_stream.log(format!("/truss/DeformedScale:{deformation_scale}/Elements"), &line_strips_3d).unwrap();
             }
         }
-        self.add_loads(truss, result, deformed, 0.01);
     }
 
-    fn get_positions(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed) -> Vec<[Position<3>; 2]>{
+    fn get_positions<const D: usize>(&self, truss: &Truss<D>, result: &TrussResult<D>, deformed: &Deformed) -> Vec<[Position<3>; 2]>{
         let mut positions: Vec<[Position<3>; 2]> = Vec::new();
         for element_view in truss.element_views(){
             let mut node_1_position = element_view.node_1.position;
@@ -76,12 +75,12 @@ impl ReRun{
                 }
                 }
             }
-            positions.push([node_1_position, node_2_position]);
+            positions.push([Position(to_3d(node_1_position.0)), Position(to_3d(node_2_position.0))]);
         } 
         positions 
     }
 
-    fn get_element_colours(&self, result: &TrussResult<3>) -> Vec<Color>{
+    fn get_element_colours<const D: usize>(&self, result: &TrussResult<D>) -> Vec<Color>{
         let max_stress = result.element_results.iter().map(|e| e.stress).fold(f64::NEG_INFINITY, f64::max);
         let min_stress = result.element_results.iter().map(|e| e.stress).fold(f64::INFINITY, f64::min);
         let stress_range = max_stress - min_stress;
@@ -99,7 +98,7 @@ impl ReRun{
         }).collect()
     }
 
-    fn add_loads(&self, truss: &Truss<3>, result: &TrussResult<3>, deformed: &Deformed, length_scale: f64){
+    fn add_loads<const D: usize>(&self, truss: &Truss<D>, result: &TrussResult<D>, deformed: &Deformed, length_scale: f64){
         let vectors: Vec<Vec3D>  = truss.loads().iter().map(|l| svector3_to_vec3(l.force.0 * length_scale)).collect();
 
         let mut origins: Vec<Vec3D> = Vec::new();
@@ -132,8 +131,9 @@ impl ReRun{
     }
 }
 
-fn svector3_to_vec3(SVector: SVector<f64, 3>) -> Vec3D{
-    Vec3D([SVector[0] as f32, SVector[1] as f32, SVector[2] as f32])
+fn svector3_to_vec3<const D: usize>(SVector: SVector<f64, D>) -> Vec3D{
+    let vector = to_3d(SVector);
+    Vec3D([vector[0] as f32, vector[1] as f32, vector[2] as f32])
 }
 
 /// Convert HSL (hue in degrees, saturation and lightness in [0, 1]) to 8-bit RGB.
@@ -156,3 +156,12 @@ fn hsl_to_rgb(hue: f64, saturation: f64, lightness: f64) -> (u8, u8, u8) {
 
 
 
+
+/// Embeds a D-dimensional position in 3D. For a 2D truss (D == 2) the z value is 0.
+fn to_3d<const D: usize>(vector: SVector<f64, D>) -> SVector<f64, 3> {
+    let mut v = SVector::<f64, 3>::zeros();
+    for i in 0..D.min(3) {
+        v[i] = vector[i];
+    }
+    v
+}
