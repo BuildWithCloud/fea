@@ -44,7 +44,7 @@ impl ReRun {
         let all_colours = self.get_element_colours(result);
 
         for position in all_positions {
-            let mut line_strip_3d = LineStrip3D(
+            let line_strip_3d = LineStrip3D(
                 position
                     .iter()
                     .map(|position| svector3_to_vec3(position.0))
@@ -187,8 +187,14 @@ impl ReRun {
     }
 }
 
-fn svector3_to_vec3<const D: usize>(SVector: SVector<f64, D>) -> Vec3D {
-    let vector = to_3d(SVector);
+impl Default for ReRun {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn svector3_to_vec3<const D: usize>(svector: SVector<f64, D>) -> Vec3D {
+    let vector = to_3d(svector);
     Vec3D([vector[0] as f32, vector[1] as f32, vector[2] as f32])
 }
 
