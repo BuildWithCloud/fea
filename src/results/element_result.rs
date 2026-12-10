@@ -1,4 +1,4 @@
-use crate::model::truss::Truss;
+use crate::model::Truss;
 
 use nalgebra::SVector;
 
@@ -12,7 +12,7 @@ pub struct ElementResult<const D: usize> {
 }
 
 impl<const D: usize> ElementResult<D> {
-    pub fn direction_vector(&self, truss: &Truss<D>) -> SVector<f64, D> {
+    pub(crate) fn direction_vector(&self, truss: &Truss<D>) -> SVector<f64, D> {
         let node_1_position = truss.node(self.node_1_id).position;
         let node_2_position = truss.node(self.node_2_id).position;
         (node_2_position - node_1_position).normalize()

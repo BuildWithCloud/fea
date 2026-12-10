@@ -3,6 +3,10 @@ name = "my_first_fea"
 version = "0.1.0"
 edition = "2024"
 
+[lib]
+name = "fea"
+path = "src/lib.rs"
+
 [dependencies]
 nalgebra = "0.35.0"
 nalgebra-sparse = "0.12.0"

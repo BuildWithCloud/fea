@@ -10,11 +10,11 @@ use crate::model::force::Force;
 use crate::model::load::Load;
 use crate::model::node::Node;
 use crate::model::truss_error::TrussError;
-use crate::results::displacement::Displacement;
-use crate::results::element_result::ElementResult;
-use crate::results::nodal_displacement::NodalDisplacement;
-use crate::results::reaction::Reaction;
-use crate::results::truss_result::TrussResult;
+use crate::results::Displacement;
+use crate::results::ElementResult;
+use crate::results::NodalDisplacement;
+use crate::results::Reaction;
+use crate::results::TrussResult;
 
 pub struct Truss<const D: usize> {
     nodes: Vec<Node<D>>,
@@ -23,30 +23,43 @@ pub struct Truss<const D: usize> {
     boundary_conditions: Vec<BoundaryCondition<D>>,
 }
 impl<const D: usize> Truss<D> {
-    pub fn new(nodes: Vec<Node<D>>, elements: Vec<Element>, loads: Vec<Load<D>>, boundary_conditions: Vec<BoundaryCondition<D>>) -> Result<Self, TrussError>{
+    pub fn new(
+        nodes: Vec<Node<D>>,
+        elements: Vec<Element>,
+        loads: Vec<Load<D>>,
+        boundary_conditions: Vec<BoundaryCondition<D>>,
+    ) -> Result<Self, TrussError> {
         let mut ids = HashSet::new();
-        for node in &nodes{
-            if !ids.insert(node.id){
+        for node in &nodes {
+            if !ids.insert(node.id) {
                 return Err(TrussError::DuplicateNodeId { node_id: (node.id) });
             }
         }
 
-        for element in &elements{
-            if !ids.contains(&element.node_1_id){
-                return Err(TrussError::NonExistentNodeId { node_id: (element.node_1_id) });
+        for element in &elements {
+            if !ids.contains(&element.node_1_id) {
+                return Err(TrussError::NonExistentNodeId {
+                    node_id: (element.node_1_id),
+                });
             }
-            if !ids.contains(&element.node_2_id){
-                return Err(TrussError::NonExistentNodeId { node_id: element.node_2_id });
+            if !ids.contains(&element.node_2_id) {
+                return Err(TrussError::NonExistentNodeId {
+                    node_id: element.node_2_id,
+                });
             }
-            if element.node_1_id == element.node_2_id{
-                return Err(TrussError::ElementConnectsToSelf { node_id: (element.node_1_id) });
+            if element.node_1_id == element.node_2_id {
+                return Err(TrussError::ElementConnectsToSelf {
+                    node_id: (element.node_1_id),
+                });
             }
         }
 
         ids.clear();
-        for boundary_condition in &boundary_conditions{
-            if !ids.insert(boundary_condition.node_id){
-                return Err(TrussError::NodeHasMultipleBoundaryConditions { node_id: (boundary_condition.node_id) });
+        for boundary_condition in &boundary_conditions {
+            if !ids.insert(boundary_condition.node_id) {
+                return Err(TrussError::NodeHasMultipleBoundaryConditions {
+                    node_id: (boundary_condition.node_id),
+                });
             }
         }
 
@@ -56,9 +69,8 @@ impl<const D: usize> Truss<D> {
         let node_tolerance = 1e-9;
         let mut grid: HashMap<[i64; D], Vec<usize>> = HashMap::new();
         for (i, node) in nodes.iter().enumerate() {
-            let cell: [i64; D] = std::array::from_fn(|axis| {
-                (node.position[axis] / node_tolerance).floor() as i64
-            });
+            let cell: [i64; D] =
+                std::array::from_fn(|axis| (node.position[axis] / node_tolerance).floor() as i64);
 
             // Visit all 3^D neighbouring cells by reading k as a base-3 number,
             // one digit per axis, each digit mapping to an offset of -1, 0 or +1.
@@ -84,13 +96,12 @@ impl<const D: usize> Truss<D> {
             grid.entry(cell).or_default().push(i);
         }
 
-        Ok(Truss{
+        Ok(Truss {
             nodes,
             elements,
             loads,
             boundary_conditions,
         })
-
     }
 
     pub fn nodes(&self) -> &[Node<D>] {
@@ -109,12 +120,12 @@ impl<const D: usize> Truss<D> {
         &self.boundary_conditions
     }
 
-    pub fn node(&self, node_id: usize) -> &Node<D> {
+    pub(crate) fn node(&self, node_id: usize) -> &Node<D> {
         &self.nodes[self.node_index(node_id)]
     }
 
     fn node_index(&self, node_id: usize) -> usize {
-        for (i, node) in self.nodes.iter().enumerate().take(self.nodes.len()){ 
+        for (i, node) in self.nodes.iter().enumerate().take(self.nodes.len()) {
             if node.id == node_id {
                 return i;
             }
@@ -168,7 +179,7 @@ impl<const D: usize> Truss<D> {
 
         let mut map: Vec<Option<usize>> = Vec::new();
         let mut next_index = 0;
-        for removed in &is_removed{
+        for removed in &is_removed {
             if *removed {
                 map.push(None);
             } else {
@@ -210,7 +221,7 @@ impl<const D: usize> Truss<D> {
         CscMatrix::from(&coo)
     }
 
-    pub fn element_views(&self) -> impl Iterator<Item = ElementView<'_, D>> {
+    pub(crate) fn element_views(&self) -> impl Iterator<Item = ElementView<'_, D>> {
         self.elements.iter().map(|element| ElementView {
             element,
             node_1: self.node(element.node_1_id),
