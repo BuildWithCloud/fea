@@ -5,13 +5,9 @@ use std::error::Error;
 use std::fs;
 use std::path::Path;
 
-use crate::model::BoundaryCondition;
-use crate::model::Element;
-use crate::model::Force;
-use crate::model::Load;
-use crate::model::Node;
-use crate::model::Position;
-use crate::model::Truss;
+use crate::model::{
+    BoundaryConditionSpec, ElementSpec, Force, LoadSpec, NodeSpec, Position, Truss, TrussSpec,
+};
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -105,7 +101,7 @@ impl TrussFile {
                 .nodes()
                 .iter()
                 .map(|n| NodeFile {
-                    id: n.id,
+                    id: n.label,
                     position: n.position.iter().copied().collect(),
                 })
                 .collect(),
@@ -113,8 +109,8 @@ impl TrussFile {
                 .elements()
                 .iter()
                 .map(|e| ElementFile {
-                    node_1: e.node_1_id,
-                    node_2: e.node_2_id,
+                    node_1: truss.node(e.node_1_id).label,
+                    node_2: truss.node(e.node_2_id).label,
                     youngs_modulus: e.youngs_modulus,
                     area: e.area,
                 })
@@ -123,7 +119,7 @@ impl TrussFile {
                 .loads()
                 .iter()
                 .map(|l| LoadFile {
-                    node: l.node_id,
+                    node: truss.node(l.node_id).label,
                     force: l.force.iter().copied().collect(),
                 })
                 .collect(),
@@ -131,7 +127,7 @@ impl TrussFile {
                 .boundary_conditions()
                 .iter()
                 .map(|b| BoundaryConditionFile {
-                    node: b.node_id,
+                    node: truss.node(b.node_id).label,
                     fixed_directions: b.fixed_directions.iter().copied().collect(),
                 })
                 .collect(),
@@ -151,19 +147,19 @@ impl TrussFile {
                     )
                     .into());
                 }
-                Ok(Node {
-                    id: n.id,
+                Ok(NodeSpec {
+                    label: n.id,
                     position: Position(SVector::from_column_slice(&n.position)),
                 })
             })
-            .collect::<Result<Vec<Node<D>>, Box<dyn Error>>>()?;
+            .collect::<Result<Vec<NodeSpec<D>>, Box<dyn Error>>>()?;
 
-        let elements: Vec<Element> = self
+        let elements: Vec<ElementSpec> = self
             .elements
             .into_iter()
-            .map(|e| Element {
-                node_1_id: e.node_1,
-                node_2_id: e.node_2,
+            .map(|e| ElementSpec {
+                node_1: e.node_1,
+                node_2: e.node_2,
                 youngs_modulus: e.youngs_modulus,
                 area: e.area,
             })
@@ -173,26 +169,31 @@ impl TrussFile {
             .loads
             .into_iter()
             .map(|l| {
-                Ok(Load {
-                    node_id: l.node,
+                Ok(LoadSpec {
+                    node: l.node,
                     force: Force(to_svector(&l.force, "force", l.node)?),
                 })
             })
-            .collect::<Result<Vec<Load<D>>, Box<dyn Error>>>()?;
+            .collect::<Result<Vec<LoadSpec<D>>, Box<dyn Error>>>()?;
 
         let boundary_conditions = self
             .boundary_conditions
             .into_iter()
             .map(|b| {
-                Ok(BoundaryCondition {
-                    node_id: b.node,
+                Ok(BoundaryConditionSpec {
+                    node: b.node,
                     fixed_directions: to_svector(&b.fixed_directions, "fixed_directions", b.node)?,
                 })
             })
-            .collect::<Result<Vec<BoundaryCondition<D>>, Box<dyn Error>>>()?;
+            .collect::<Result<Vec<BoundaryConditionSpec<D>>, Box<dyn Error>>>()?;
 
         // TrussError doesn't implement std::error::Error, so convert it to a message.
-        Truss::new(nodes, elements, loads, boundary_conditions)
-            .map_err(|e| format!("invalid truss: {e:?}").into())
+        Truss::new(TrussSpec {
+            nodes,
+            elements,
+            loads,
+            boundary_conditions,
+        })
+        .map_err(|e| format!("invalid truss: {e:?}").into())
     }
 }

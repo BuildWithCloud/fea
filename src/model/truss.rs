@@ -9,6 +9,7 @@ use crate::model::element::{Element, ElementView};
 use crate::model::force::Force;
 use crate::model::load::Load;
 use crate::model::node::Node;
+use crate::model::spec::TrussSpec;
 use crate::model::truss_error::TrussError;
 use crate::results::Displacement;
 use crate::results::ElementResult;
@@ -23,44 +24,73 @@ pub struct Truss<const D: usize> {
     boundary_conditions: Vec<BoundaryCondition<D>>,
 }
 impl<const D: usize> Truss<D> {
-    pub fn new(
-        nodes: Vec<Node<D>>,
-        elements: Vec<Element>,
-        loads: Vec<Load<D>>,
-        boundary_conditions: Vec<BoundaryCondition<D>>,
-    ) -> Result<Self, TrussError> {
-        let mut ids = HashSet::new();
-        for node in &nodes {
-            if !ids.insert(node.id) {
-                return Err(TrussError::DuplicateNodeId { node_id: (node.id) });
+    /// Checks a spec and converts its user labels into `NodeId`s.
+    pub fn new(spec: TrussSpec<D>) -> Result<Self, TrussError> {
+        // Each node's NodeId is its index in `nodes`.
+        let mut label_to_id: HashMap<usize, NodeId> = HashMap::with_capacity(spec.nodes.len());
+        let mut nodes = Vec::with_capacity(spec.nodes.len());
+        for (index, node) in spec.nodes.into_iter().enumerate() {
+            let id = NodeId(index);
+            if label_to_id.insert(node.label, id).is_some() {
+                return Err(TrussError::DuplicateNodeId {
+                    node_id: node.label,
+                });
             }
+            nodes.push(Node {
+                id,
+                label: node.label,
+                position: node.position,
+            });
         }
 
-        for element in &elements {
-            if !ids.contains(&element.node_1_id) {
-                return Err(TrussError::NonExistentNodeId {
-                    node_id: (element.node_1_id),
-                });
-            }
-            if !ids.contains(&element.node_2_id) {
-                return Err(TrussError::NonExistentNodeId {
-                    node_id: element.node_2_id,
-                });
-            }
-            if element.node_1_id == element.node_2_id {
+        let lookup = |label: usize| {
+            label_to_id
+                .get(&label)
+                .copied()
+                .ok_or(TrussError::NonExistentNodeId { node_id: label })
+        };
+
+        let mut elements = Vec::with_capacity(spec.elements.len());
+        for element in spec.elements {
+            let node_1_id = lookup(element.node_1)?;
+            let node_2_id = lookup(element.node_2)?;
+            if node_1_id == node_2_id {
                 return Err(TrussError::ElementConnectsToSelf {
-                    node_id: (element.node_1_id),
+                    node_id: element.node_1,
                 });
             }
+            elements.push(Element {
+                node_1_id,
+                node_2_id,
+                youngs_modulus: element.youngs_modulus,
+                area: element.area,
+            });
         }
 
-        ids.clear();
-        for boundary_condition in &boundary_conditions {
-            if !ids.insert(boundary_condition.node_id) {
+        let loads = spec
+            .loads
+            .into_iter()
+            .map(|load| {
+                Ok(Load {
+                    node_id: lookup(load.node)?,
+                    force: load.force,
+                })
+            })
+            .collect::<Result<Vec<_>, TrussError>>()?;
+
+        let mut supported = HashSet::new();
+        let mut boundary_conditions = Vec::with_capacity(spec.boundary_conditions.len());
+        for boundary_condition in spec.boundary_conditions {
+            let node_id = lookup(boundary_condition.node)?;
+            if !supported.insert(node_id) {
                 return Err(TrussError::NodeHasMultipleBoundaryConditions {
-                    node_id: (boundary_condition.node_id),
+                    node_id: boundary_condition.node,
                 });
             }
+            boundary_conditions.push(BoundaryCondition {
+                node_id,
+                fixed_directions: boundary_condition.fixed_directions,
+            });
         }
 
         // Spacial Hash to find if two nodes are in the same space
@@ -86,7 +116,7 @@ impl<const D: usize> Truss<D> {
                     for &j in candidates {
                         if (node.position - nodes[j].position).norm() < node_tolerance {
                             return Err(TrussError::MultipleNodesInOneLocation {
-                                node_ids: vec![nodes[j].id, node.id],
+                                node_ids: vec![nodes[j].label, node.label],
                             });
                         }
                     }
@@ -120,17 +150,12 @@ impl<const D: usize> Truss<D> {
         &self.boundary_conditions
     }
 
-    pub(crate) fn node(&self, node_id: usize) -> &Node<D> {
-        &self.nodes[self.node_index(node_id)]
+    pub fn node(&self, node_id: NodeId) -> &Node<D> {
+        &self.nodes[node_id.0]
     }
 
-    fn node_index(&self, node_id: usize) -> usize {
-        for (i, node) in self.nodes.iter().enumerate().take(self.nodes.len()) {
-            if node.id == node_id {
-                return i;
-            }
-        }
-        panic!("no node with that ID")
+    fn node_index(&self, node_id: NodeId) -> usize {
+        node_id.0
     }
 
     fn calculate_global_load_vector(&self) -> DVector<f64> {
@@ -317,11 +342,11 @@ impl<const D: usize> Truss<D> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Deserialize)]
+/// A handle to a node of a `Truss`, issued by `Truss::new`. It is the node's index
+/// in the truss, so it can only be created in this module.
+///
+/// ```compile_fail
+/// let id = fea::model::NodeId(0);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NodeId(usize);
-
-impl From<usize> for NodeId{
-    fn from(value: usize) -> Self {
-        NodeId(value)
-    }
-}

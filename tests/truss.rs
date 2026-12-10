@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use fea::io::{detect_dimension, read_truss, write_truss};
-use fea::model::{BoundaryCondition, Element, Force, Load, Node, Position, Truss, TrussError};
+use fea::model::{
+    BoundaryConditionSpec, ElementSpec, Force, LoadSpec, NodeSpec, Position, Truss, TrussError,
+    TrussSpec,
+};
 use fea::results::TrussResult;
 use nalgebra::{SVector, Vector2, vector};
 
@@ -15,28 +18,51 @@ fn assert_close(actual: f64, expected: f64) {
     );
 }
 
-fn node(id: usize, x: f64, y: f64) -> Node<2> {
-    Node {
-        id,
+/// Builds a 2D truss from labelled parts.
+fn build(
+    nodes: Vec<NodeSpec<2>>,
+    elements: Vec<ElementSpec>,
+    loads: Vec<LoadSpec<2>>,
+    boundary_conditions: Vec<BoundaryConditionSpec<2>>,
+) -> Result<Truss<2>, TrussError> {
+    Truss::new(TrussSpec {
+        nodes,
+        elements,
+        loads,
+        boundary_conditions,
+    })
+}
+
+fn node(label: usize, x: f64, y: f64) -> NodeSpec<2> {
+    NodeSpec {
+        label,
         position: Position(vector![x, y]),
     }
 }
 
-fn displacement_of<const D: usize>(result: &TrussResult<D>, node_id: usize) -> SVector<f64, D> {
+fn displacement_of<const D: usize>(
+    truss: &Truss<D>,
+    result: &TrussResult<D>,
+    label: usize,
+) -> SVector<f64, D> {
     result
         .displacements
         .iter()
-        .find(|d| d.node_id == node_id)
+        .find(|d| truss.node(d.node_id).label == label)
         .expect("no displacement for node")
         .displacement
         .0
 }
 
-fn reaction_of<const D: usize>(result: &TrussResult<D>, node_id: usize) -> SVector<f64, D> {
+fn reaction_of<const D: usize>(
+    truss: &Truss<D>,
+    result: &TrussResult<D>,
+    label: usize,
+) -> SVector<f64, D> {
     result
         .reactions
         .iter()
-        .find(|r| r.node_id == node_id)
+        .find(|r| truss.node(r.node_id).label == label)
         .expect("no reaction for node")
         .force
         .0
@@ -54,22 +80,28 @@ fn reads_truss_from_file() {
 
     let truss: Truss<2> = read_truss(&path).unwrap();
 
-    let ids: Vec<usize> = truss.nodes().iter().map(|n| n.id).collect();
+    let ids: Vec<usize> = truss.nodes().iter().map(|n| n.label).collect();
     assert_eq!(ids, vec![1, 2, 3]);
     assert_eq!(*truss.nodes()[1].position, vector![1.0, 0.0]);
 
     assert_eq!(truss.elements().len(), 2);
     let element = &truss.elements()[1];
-    assert_eq!((element.node_1_id, element.node_2_id), (2, 3));
+    assert_eq!(
+        (
+            truss.node(element.node_1_id).label,
+            truss.node(element.node_2_id).label
+        ),
+        (2, 3)
+    );
     assert_close(element.youngs_modulus, 200e9);
     assert_close(element.area, 0.001963);
 
     assert_eq!(truss.loads().len(), 1);
-    assert_eq!(truss.loads()[0].node_id, 2);
+    assert_eq!(truss.node(truss.loads()[0].node_id).label, 2);
     assert_eq!(*truss.loads()[0].force, vector![0.0, -100.0]);
 
     assert_eq!(truss.boundary_conditions().len(), 2);
-    assert_eq!(truss.boundary_conditions()[1].node_id, 3);
+    assert_eq!(truss.node(truss.boundary_conditions()[1].node_id).label, 3);
     assert_eq!(
         truss.boundary_conditions()[1].fixed_directions,
         vector![true, true]
@@ -92,20 +124,27 @@ fn written_truss_reads_back_identically() {
 
     assert_eq!(original.nodes().len(), reread.nodes().len());
     for (a, b) in original.nodes().iter().zip(reread.nodes()) {
-        assert_eq!(a.id, b.id);
+        assert_eq!(a.label, b.label);
         assert_eq!(*a.position, *b.position);
     }
 
     assert_eq!(original.elements().len(), reread.elements().len());
     for (a, b) in original.elements().iter().zip(reread.elements()) {
-        assert_eq!((a.node_1_id, a.node_2_id), (b.node_1_id, b.node_2_id));
+        assert_eq!(
+            original.node(a.node_1_id).label,
+            reread.node(b.node_1_id).label
+        );
+        assert_eq!(
+            original.node(a.node_2_id).label,
+            reread.node(b.node_2_id).label
+        );
         assert_eq!(a.youngs_modulus, b.youngs_modulus);
         assert_eq!(a.area, b.area);
     }
 
     assert_eq!(original.loads().len(), reread.loads().len());
     for (a, b) in original.loads().iter().zip(reread.loads()) {
-        assert_eq!(a.node_id, b.node_id);
+        assert_eq!(original.node(a.node_id).label, reread.node(b.node_id).label);
         assert_eq!(*a.force, *b.force);
     }
 
@@ -118,7 +157,7 @@ fn written_truss_reads_back_identically() {
         .iter()
         .zip(reread.boundary_conditions())
     {
-        assert_eq!(a.node_id, b.node_id);
+        assert_eq!(original.node(a.node_id).label, reread.node(b.node_id).label);
         assert_eq!(a.fixed_directions, b.fixed_directions);
     }
 }
@@ -134,25 +173,25 @@ fn single_element_axial_load() {
     let area = 0.01;
     let force = 1000.0;
 
-    let truss = Truss::new(
+    let truss = build(
         vec![node(1, 0.0, 0.0), node(2, 0.0, length)],
-        vec![Element {
-            node_1_id: 1,
-            node_2_id: 2,
+        vec![ElementSpec {
+            node_1: 1,
+            node_2: 2,
             youngs_modulus,
             area,
         }],
-        vec![Load {
-            node_id: 2,
+        vec![LoadSpec {
+            node: 2,
             force: Force(vector![0.0, force]),
         }],
         vec![
-            BoundaryCondition {
-                node_id: 1,
+            BoundaryConditionSpec {
+                node: 1,
                 fixed_directions: vector![true, true],
             },
-            BoundaryCondition {
-                node_id: 2,
+            BoundaryConditionSpec {
+                node: 2,
                 fixed_directions: vector![true, false],
             },
         ],
@@ -162,8 +201,8 @@ fn single_element_axial_load() {
     let result = truss.solve_truss();
 
     let expected_extension = force * length / (youngs_modulus * area);
-    let u1 = displacement_of(&result, 1);
-    let u2 = displacement_of(&result, 2);
+    let u1 = displacement_of(&truss, &result, 1);
+    let u2 = displacement_of(&truss, &result, 2);
     assert_close(u1.x, 0.0);
     assert_close(u1.y, 0.0);
     assert_close(u2.x, 0.0);
@@ -174,10 +213,10 @@ fn single_element_axial_load() {
     assert_close(element.stress, force / area);
     assert_close(element.strain, force / (youngs_modulus * area));
 
-    let r1 = reaction_of(&result, 1);
+    let r1 = reaction_of(&truss, &result, 1);
     assert_close(r1.x, 0.0);
     assert_close(r1.y, -force);
-    let r2 = reaction_of(&result, 2);
+    let r2 = reaction_of(&truss, &result, 2);
     assert_close(r2.x, 0.0);
 }
 
@@ -204,17 +243,17 @@ fn two_element_triangle() {
     assert_close(n_12.stress, -p / area);
     assert_close(n_23.stress, p * sqrt2 / area);
 
-    let u2 = displacement_of(&result, 2);
+    let u2 = displacement_of(&truss, &result, 2);
     assert_close(u2.x, -p / ea);
     assert_close(u2.y, -(1.0 + 2.0 * sqrt2) * p / ea);
     for fixed in [1, 3] {
-        let u = displacement_of(&result, fixed);
+        let u = displacement_of(&truss, &result, fixed);
         assert_close(u.x, 0.0);
         assert_close(u.y, 0.0);
     }
 
-    let r1 = reaction_of(&result, 1);
-    let r3 = reaction_of(&result, 3);
+    let r1 = reaction_of(&truss, &result, 1);
+    let r3 = reaction_of(&truss, &result, 3);
     assert_close(r1.x, p);
     assert_close(r1.y, 0.0);
     assert_close(r3.x, -p);
@@ -228,25 +267,25 @@ fn two_element_triangle() {
 
 // Tests of Truss::new validation
 
-fn bar(node_1_id: usize, node_2_id: usize) -> Element {
-    Element {
-        node_1_id,
-        node_2_id,
+fn bar(node_1: usize, node_2: usize) -> ElementSpec {
+    ElementSpec {
+        node_1,
+        node_2,
         youngs_modulus: 200e9,
         area: 0.01,
     }
 }
 
-fn pin(node_id: usize) -> BoundaryCondition<2> {
-    BoundaryCondition {
-        node_id,
+fn pin(node: usize) -> BoundaryConditionSpec<2> {
+    BoundaryConditionSpec {
+        node,
         fixed_directions: vector![true, true],
     }
 }
 
 #[test]
 fn rejects_duplicate_node_id() {
-    let result = Truss::new(
+    let result = build(
         vec![node(1, 0.0, 0.0), node(1, 1.0, 0.0)],
         vec![],
         vec![],
@@ -260,7 +299,7 @@ fn rejects_duplicate_node_id() {
 
 #[test]
 fn rejects_element_with_missing_first_node() {
-    let result = Truss::new(
+    let result = build(
         vec![node(1, 0.0, 0.0), node(2, 1.0, 0.0)],
         vec![bar(7, 2)],
         vec![],
@@ -274,7 +313,7 @@ fn rejects_element_with_missing_first_node() {
 
 #[test]
 fn rejects_element_with_missing_second_node() {
-    let result = Truss::new(
+    let result = build(
         vec![node(1, 0.0, 0.0), node(2, 1.0, 0.0)],
         vec![bar(1, 7)],
         vec![],
@@ -288,7 +327,7 @@ fn rejects_element_with_missing_second_node() {
 
 #[test]
 fn rejects_element_connected_to_itself() {
-    let result = Truss::new(
+    let result = build(
         vec![node(1, 0.0, 0.0), node(2, 1.0, 0.0)],
         vec![bar(2, 2)],
         vec![],
@@ -302,7 +341,7 @@ fn rejects_element_connected_to_itself() {
 
 #[test]
 fn rejects_multiple_boundary_conditions_on_one_node() {
-    let result = Truss::new(
+    let result = build(
         vec![node(1, 0.0, 0.0), node(2, 1.0, 0.0)],
         vec![bar(1, 2)],
         vec![],
@@ -315,8 +354,39 @@ fn rejects_multiple_boundary_conditions_on_one_node() {
 }
 
 #[test]
+fn rejects_load_on_missing_node() {
+    let result = build(
+        vec![node(1, 0.0, 0.0), node(2, 1.0, 0.0)],
+        vec![bar(1, 2)],
+        vec![LoadSpec {
+            node: 9,
+            force: Force(vector![0.0, -1.0]),
+        }],
+        vec![],
+    );
+    assert!(matches!(
+        result,
+        Err(TrussError::NonExistentNodeId { node_id: 9 })
+    ));
+}
+
+#[test]
+fn rejects_boundary_condition_on_missing_node() {
+    let result = build(
+        vec![node(1, 0.0, 0.0), node(2, 1.0, 0.0)],
+        vec![bar(1, 2)],
+        vec![],
+        vec![pin(9)],
+    );
+    assert!(matches!(
+        result,
+        Err(TrussError::NonExistentNodeId { node_id: 9 })
+    ));
+}
+
+#[test]
 fn rejects_nodes_in_same_location() {
-    let result = Truss::new(
+    let result = build(
         vec![node(1, 3.0, 4.0), node(2, 0.0, 0.0), node(3, 3.0, 4.0)],
         vec![],
         vec![],
@@ -335,7 +405,7 @@ fn rejects_nodes_in_same_location() {
 // so this only passes if the neighbour search works (including across zero).
 #[test]
 fn rejects_nearly_coincident_nodes_in_neighbouring_cells() {
-    let result = Truss::new(
+    let result = build(
         vec![node(1, 0.0, 0.0), node(2, -5e-10, -5e-10)],
         vec![],
         vec![],
@@ -349,7 +419,7 @@ fn rejects_nearly_coincident_nodes_in_neighbouring_cells() {
 
 #[test]
 fn accepts_close_but_distinct_nodes() {
-    let result = Truss::new(
+    let result = build(
         vec![node(1, 0.0, 0.0), node(2, 1e-6, 0.0)],
         vec![bar(1, 2)],
         vec![],
@@ -480,11 +550,11 @@ fn rejects_invalid_truss_in_file() {
 #[test]
 #[should_panic(expected = "singular")]
 fn under_constrained_truss_panics() {
-    let truss = Truss::new(
+    let truss = build(
         vec![node(1, 0.0, 0.0), node(2, 1.0, 0.0)],
         vec![bar(1, 2)],
-        vec![Load {
-            node_id: 2,
+        vec![LoadSpec {
+            node: 2,
             force: Force(vector![0.0, -100.0]),
         }],
         vec![pin(1)],

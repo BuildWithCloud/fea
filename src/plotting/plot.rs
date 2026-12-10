@@ -3,7 +3,10 @@ use plotters::coord::Shift;
 use plotters::prelude::*;
 use std::ops::Range;
 
-use crate::{model::Truss, results::TrussResult};
+use crate::{
+    model::{NodeId, Truss},
+    results::TrussResult,
+};
 
 type PlotResult = Result<(), Box<dyn std::error::Error>>;
 type Root<'a> = DrawingArea<BitMapBackend<'a>, Shift>;
@@ -81,7 +84,7 @@ impl<const D: usize> Scene<D> {
 
     fn build(truss: &Truss<D>, deformation: Option<(&TrussResult<D>, f64)>) -> Self {
         // Original position, plus scaled displacement when plotting a result.
-        let position = |node_id: usize| -> SVector<f64, D> {
+        let position = |node_id: NodeId| -> SVector<f64, D> {
             let original = truss.node(node_id).position.0;
             match deformation {
                 Some((result, scale)) => result
@@ -123,7 +126,7 @@ impl<const D: usize> Scene<D> {
             }
         };
 
-        let is_supported = |id: usize| {
+        let is_supported = |id: NodeId| {
             truss
                 .boundary_conditions()
                 .iter()

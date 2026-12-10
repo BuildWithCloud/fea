@@ -1,11 +1,14 @@
 use nalgebra::{DMatrix, SMatrix, SVector};
 use std::ops::Neg;
 
-use crate::{model::node::Node, results::ElementResult};
+use crate::{
+    model::{Node, NodeId},
+    results::ElementResult,
+};
 
 pub struct Element {
-    pub node_1_id: usize,
-    pub node_2_id: usize,
+    pub node_1_id: NodeId,
+    pub node_2_id: NodeId,
     pub youngs_modulus: f64,
     pub area: f64,
 }

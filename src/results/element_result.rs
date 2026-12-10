@@ -1,10 +1,10 @@
-use crate::model::Truss;
+use crate::model::{NodeId, Truss};
 
 use nalgebra::SVector;
 
 pub struct ElementResult<const D: usize> {
-    pub node_1_id: usize,
-    pub node_2_id: usize,
+    pub node_1_id: NodeId,
+    pub node_2_id: NodeId,
     pub axial_force: f64,
     pub stress: f64,
     #[allow(dead_code)]
