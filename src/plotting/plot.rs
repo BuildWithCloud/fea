@@ -3,7 +3,7 @@ use plotters::coord::Shift;
 use plotters::prelude::*;
 use std::ops::Range;
 
-use crate::{Truss, results::truss_result::TrussResult};
+use crate::{model::truss::Truss, results::truss_result::TrussResult};
 
 type PlotResult = Result<(), Box<dyn std::error::Error>>;
 type Root<'a> = DrawingArea<BitMapBackend<'a>, Shift>;

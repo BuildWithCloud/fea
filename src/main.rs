@@ -1,15 +1,10 @@
-mod io;
-mod model;
-mod plotting;
-mod results;
-
-use io::truss_file::{detect_dimension, read_truss};
-use model::truss::Truss;
-use plotting::plot;
-use results::truss_result::TrussResult;
+use fea::io::truss_file::{detect_dimension, read_truss};
+use fea:: model::truss::Truss;
+use fea::plotting::plot;
+use fea::results::truss_result::TrussResult;
 use std::{path::Path};
 
-use crate::plotting::rerun::{Deformed, ReRun};
+use fea::plotting::rerun::{Deformed, ReRun};
 
 
 fn main() {
