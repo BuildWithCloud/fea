@@ -316,3 +316,12 @@ impl<const D: usize> Truss<D> {
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Deserialize)]
+pub struct NodeId(usize);
+
+impl From<usize> for NodeId{
+    fn from(value: usize) -> Self {
+        NodeId(value)
+    }
+}

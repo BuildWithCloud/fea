@@ -15,3 +15,4 @@ pub use node::Node;
 pub use position::Position;
 pub use truss::Truss;
 pub use truss_error::TrussError;
+pub use truss::NodeId;
