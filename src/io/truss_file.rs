@@ -5,19 +5,19 @@ use std::error::Error;
 use std::fs;
 use std::path::Path;
 
-use crate::model::Node;
-use crate::model::Position;
-use crate::model::Truss;
+use crate::model::BoundaryCondition;
 use crate::model::Element;
 use crate::model::Force;
 use crate::model::Load;
-use crate::model::BoundaryCondition;
+use crate::model::Node;
+use crate::model::Position;
+use crate::model::Truss;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct NodeFile{
-   id: usize,
-   position: Vec<f64>
+struct NodeFile {
+    id: usize,
+    position: Vec<f64>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -34,7 +34,7 @@ struct ElementFile {
 struct LoadFile {
     node: usize,
     #[serde(default)]
-    force: Vec<f64>
+    force: Vec<f64>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -42,7 +42,7 @@ struct LoadFile {
 struct BoundaryConditionFile {
     node: usize,
     #[serde(default)]
-    fixed_directions: Vec<bool>
+    fixed_directions: Vec<bool>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -132,7 +132,7 @@ impl TrussFile {
                 .iter()
                 .map(|b| BoundaryConditionFile {
                     node: b.node_id,
-                    fixed_directions: b.fixed_directions.iter().copied().collect()
+                    fixed_directions: b.fixed_directions.iter().copied().collect(),
                 })
                 .collect(),
         }

@@ -4,7 +4,6 @@ mod nodal_displacement;
 mod reaction;
 mod truss_result;
 
-
 pub use displacement::Displacement;
 pub use element_result::ElementResult;
 pub use nodal_displacement::NodalDisplacement;

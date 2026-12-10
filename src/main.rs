@@ -1,11 +1,10 @@
 use fea::io::{detect_dimension, read_truss};
-use fea:: model::Truss;
+use fea::model::Truss;
 use fea::plotting::plot;
 use fea::results::TrussResult;
-use std::{path::Path};
+use std::path::Path;
 
 use fea::plotting::rerun::{Deformed, ReRun};
-
 
 fn main() {
     let input_path = std::env::args()
@@ -27,7 +26,13 @@ fn main() {
 
             plot::undeformed_truss(&truss, "./plots/version1.png").unwrap();
             plot::deformed_truss(&truss, &result, 1000.0, "./plots/deformed.png").unwrap();
-            rerun.add(&truss, &result, &Deformed::Deformed { deformation_scale: (1.0) });
+            rerun.add(
+                &truss,
+                &result,
+                &Deformed::Deformed {
+                    deformation_scale: (1.0),
+                },
+            );
         }
         3 => {
             let truss = load::<3>(path);
@@ -40,7 +45,13 @@ fn main() {
             plot::undeformed_truss_3d(&truss, view, "./plots/undeformed_3d.png").unwrap();
             plot::deformed_truss_3d(&truss, &result, 10.0, view, "./plots/deformed_3d.png")
                 .unwrap();
-            rerun.add(&truss, &result, &Deformed::Deformed { deformation_scale: (1.0) });
+            rerun.add(
+                &truss,
+                &result,
+                &Deformed::Deformed {
+                    deformation_scale: (1.0),
+                },
+            );
         }
         n => {
             eprintln!("unsupported dimension {n}: nodes must have 2 or 3 coordinates");
@@ -61,7 +72,7 @@ fn solve_and_print<const D: usize>(truss: &Truss<D>) -> TrussResult<D> {
     let displacements = &result.displacements;
     let reactions = &result.reactions;
     let mut stresses = vec![0.0; result.element_results.len()];
-    for (i, element_result) in result.element_results.iter().enumerate(){
+    for (i, element_result) in result.element_results.iter().enumerate() {
         stresses[i] = element_result.stress;
     }
     println!("displacements: {displacements:#?}");
