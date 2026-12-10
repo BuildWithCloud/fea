@@ -1,7 +1,7 @@
-use fea::io::truss_file::{detect_dimension, read_truss};
-use fea:: model::truss::Truss;
+use fea::io::{detect_dimension, read_truss};
+use fea:: model::Truss;
 use fea::plotting::plot;
-use fea::results::truss_result::TrussResult;
+use fea::results::TrussResult;
 use std::{path::Path};
 
 use fea::plotting::rerun::{Deformed, ReRun};

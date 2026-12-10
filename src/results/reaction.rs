@@ -1,4 +1,4 @@
-use crate::model::force::Force;
+use crate::model::Force;
 
 #[derive(Debug)]
 pub struct Reaction<const D: usize> {

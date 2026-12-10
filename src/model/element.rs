@@ -1,7 +1,7 @@
 use nalgebra::{DMatrix, SMatrix, SVector};
 use std::ops::Neg;
 
-use crate::{model::node::Node, results::element_result::ElementResult};
+use crate::{model::node::Node, results::ElementResult};
 
 pub struct Element {
     pub node_1_id: usize,
@@ -12,7 +12,7 @@ pub struct Element {
 
 /// An element together with the two nodes it connects, so geometry-dependent
 /// calculations have the positions they need. Create one with `Truss::element_views`.
-pub struct ElementView<'a, const D: usize> {
+pub(crate) struct ElementView<'a, const D: usize> {
     pub element: &'a Element,
     pub node_1: &'a Node<D>,
     pub node_2: &'a Node<D>,

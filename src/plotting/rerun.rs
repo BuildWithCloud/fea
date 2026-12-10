@@ -3,7 +3,7 @@ use re_sdk::{RecordingStream, RecordingStreamBuilder};
 use rerun::{Arrows3D, Color};
 use ::rerun::{LineStrip3D, LineStrips3D, Vec3D};
 
-use crate::{model::{position::Position, truss::Truss}, results::truss_result::TrussResult};
+use crate::{model::{Position, Truss}, results::TrussResult};
 
 pub enum Deformed {
     Undeformed,
@@ -25,7 +25,7 @@ impl ReRun{
         self.add_loads(truss, result, deformed, 0.01);
     }
 
-    pub fn add_elements<const D: usize>(&self, truss: &Truss<D>, result: &TrussResult<D>, deformed: &Deformed){
+    fn add_elements<const D: usize>(&self, truss: &Truss<D>, result: &TrussResult<D>, deformed: &Deformed){
         let mut line_strips  = Vec::new();
         let all_positions = self.get_positions(truss, result, deformed);
         let all_colours = self.get_element_colours( result);

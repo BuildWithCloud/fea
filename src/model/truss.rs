@@ -10,11 +10,11 @@ use crate::model::force::Force;
 use crate::model::load::Load;
 use crate::model::node::Node;
 use crate::model::truss_error::TrussError;
-use crate::results::displacement::Displacement;
-use crate::results::element_result::ElementResult;
-use crate::results::nodal_displacement::NodalDisplacement;
-use crate::results::reaction::Reaction;
-use crate::results::truss_result::TrussResult;
+use crate::results::Displacement;
+use crate::results::ElementResult;
+use crate::results::NodalDisplacement;
+use crate::results::Reaction;
+use crate::results::TrussResult;
 
 pub struct Truss<const D: usize> {
     nodes: Vec<Node<D>>,
@@ -109,7 +109,7 @@ impl<const D: usize> Truss<D> {
         &self.boundary_conditions
     }
 
-    pub fn node(&self, node_id: usize) -> &Node<D> {
+    pub(crate) fn node(&self, node_id: usize) -> &Node<D> {
         &self.nodes[self.node_index(node_id)]
     }
 
@@ -210,7 +210,7 @@ impl<const D: usize> Truss<D> {
         CscMatrix::from(&coo)
     }
 
-    pub fn element_views(&self) -> impl Iterator<Item = ElementView<'_, D>> {
+    pub(crate) fn element_views(&self) -> impl Iterator<Item = ElementView<'_, D>> {
         self.elements.iter().map(|element| ElementView {
             element,
             node_1: self.node(element.node_1_id),

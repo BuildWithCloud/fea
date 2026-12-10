@@ -5,13 +5,13 @@ use std::error::Error;
 use std::fs;
 use std::path::Path;
 
-use crate::model::node::Node;
-use crate::model::position::Position;
-use crate::model::truss::Truss;
-use crate::model::element::Element;
-use crate::model::force::Force;
-use crate::model::load::Load;
-use crate::model::boundary_condition::BoundaryCondition;
+use crate::model::Node;
+use crate::model::Position;
+use crate::model::Truss;
+use crate::model::Element;
+use crate::model::Force;
+use crate::model::Load;
+use crate::model::BoundaryCondition;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

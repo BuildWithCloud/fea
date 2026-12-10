@@ -1,6 +1,6 @@
 use nalgebra::SVector;
 use std::ops::{AddAssign, Deref};
-use crate::results::displacement::Displacement;
+use crate::results::Displacement;
 #[derive(Debug, Clone, Copy)]
 pub struct Position<const D: usize>(pub SVector<f64, D>);
 
